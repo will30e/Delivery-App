@@ -198,12 +198,14 @@
     window.location.href = "register.php";
   });
 
-  // ------- Messages -------
-  const msgEl = document.getElementById("message");
-  const showMsg = (type, text) => {
-    msgEl.className = `msg ${type}`;
-    msgEl.textContent = text;
-  };
+
+// ------- Messages -------
+const msgEl = document.getElementById("message");
+const showMsg = (type, text) => {
+  if (!msgEl) return;
+  msgEl.className = `msg ${type}`;
+  msgEl.textContent = text;
+};
 
 document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -217,24 +219,53 @@ document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   }
 
   try {
-    const res = await fetch("api_login.php", {
+    const response = await fetch("./api_login.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: pass }),
     });
 
-    const data = await res.json();
+    if (!response.ok) {
+  const raw = await response.text();
+
+  let message = `HTTP ${response.status}`;
+
+  if (response.status === 404) {
+    message = "404: api_login.php not found (wrong path)";
+  } else if (response.status === 500) {
+    message = "500: PHP crashed — check api_login.php";
+  } else if (response.status === 400) {
+    message = "400: Bad request — missing email/password";
+  }
+
+  console.log("HTTP error raw response:", raw);
+  showMsg("err", message);
+  return;
+    }
+
+
+    const text = await response.text();
+    console.log("api_login.php response:", text);
+
+
+    try {
+      data = JSON.parse(text);
+    } catch {
+      showMsg("err", "api_login.php did not return JSON. Check console.");
+      console.log("Raw response from api_login.php:", text);
+      return;
+    }
 
     if (data.success) {
       showMsg("ok", "Success: signed in. Redirecting to dashboard…");
-
       setTimeout(() => {
-        window.location.href = "dashboard.php"; 
+        window.location.href = "dashboard.php";
       }, 800);
     } else {
-      showMsg("err", "Error: invalid email or password. Please try again.");
+      showMsg("err", data.message || "Error: invalid email or password. Please try again.");
     }
   } catch (err) {
+    console.error(err);
     showMsg("err", "Server error. Please try again.");
   }
 });
