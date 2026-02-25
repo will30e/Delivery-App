@@ -6,7 +6,16 @@
     return;
   }
 
-  // ---------- Styles (injected) ----------
+  // Aptitude
+  // Pages address : /CSE442/2026-Spring/cse-442e/frontend/
+  // API address:   /CSE442/2026-Spring/cse-442e/api/
+  const BASE = "/CSE442/2026-Spring/cse-442e";
+  const FRONTEND = `${BASE}/frontend`;
+  const API_ORDERS_SUMMARY = `${BASE}/api/orders_summary.php`;
+  const LOGIN_PAGE = `${BASE}/api/login.php`;     // you said login.php exists in api/
+  const LANDING_PAGE = `${FRONTEND}/landing.html`; // landing page in frontend/
+
+  // Styles (injected)
   const style = document.createElement("style");
   style.textContent = `
     :root{
@@ -92,10 +101,12 @@
       display:flex;
       align-items:center;
       gap:10px;
+      position:relative;
     }
     .avatar{
       width:34px;height:34px;border-radius:999px;
       background:linear-gradient(180deg,#ddd,#bbb);
+      cursor:pointer;
     }
 
     /* Cards */
@@ -125,7 +136,8 @@
     }
     .cardNum{
       color:var(--muted);
-      font-weight:800;
+      font-weight:900;
+      font-size:16px;
     }
 
     /* CTA */
@@ -173,6 +185,7 @@
       font-weight:900;
     }
     tr:last-child td{ border-bottom:none; }
+    tbody tr:hover{ background: var(--soft); }
 
     /* Map placeholder */
     .map{
@@ -188,7 +201,39 @@
       font-weight:900;
     }
 
-    /* Responsive */
+    /* Profile menu */
+    .menu{
+      position:absolute;
+      top:44px;
+      right:0;
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius:12px;
+      box-shadow:0 10px 24px rgba(0,0,0,.1);
+      padding:8px;
+      display:none;
+      z-index:1000;
+      min-width:160px;
+    }
+    .menuItem{
+      padding:10px 12px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:700;
+    }
+    .menuItem:hover{ background: var(--soft); }
+
+    .errorBox{
+      margin-top:12px;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid #ffd4d4;
+      background:#fff2f2;
+      color:#8a1f1f;
+      display:none;
+      font-weight:700;
+    }
+
     @media (max-width: 980px){
       .layout{ grid-template-columns:1fr; }
       .sidebar{ display:none; }
@@ -197,55 +242,49 @@
   `;
   document.head.appendChild(style);
 
-  // ---------- Data (placeholder) ----------
-  const stats = [
-    { title: "New Orders", value: "123" },
-    { title: "In Queue", value: "123" },
-    { title: "In Transit", value: "123" },
-    { title: "Delivered", value: "123" },
-  ];
-
-  const orders = [
-    { id: "D1001", address: "123 New York", driver: "Jay Patel", status: "New", eta: "12:40 PM" },
-    { id: "D1002", address: "123 New York", driver: "Jay Patel", status: "New", eta: "12:40 PM" },
-    { id: "D1003", address: "123 New York", driver: "Jay Patel", status: "New", eta: "12:40 PM" },
-  ];
-
   // ---------- Layout ----------
   const layout = document.createElement("div");
   layout.className = "layout";
 
-  // Sidebar
   const sidebar = document.createElement("aside");
   sidebar.className = "sidebar";
   sidebar.innerHTML = `
     <div class="logo">Delivery app</div>
     <nav class="nav" aria-label="Sidebar navigation">
-      <a class="navLink active" href="dashboard.html">Dashboard</a>
-      <a class="navLink" href="orders.html">Orders</a>
-      <a class="navLink" href="management.html">Management</a>
+      <a class="navLink active" href="${FRONTEND}/dashboard.html">Dashboard</a>
+      <a class="navLink" href="${FRONTEND}/orders.html">Orders</a>
+      <a class="navLink" href="${FRONTEND}/management.html">Management</a>
     </nav>
   `;
 
-  // Main
   const main = document.createElement("main");
   main.className = "main";
 
-  // Topbar
   const topbar = document.createElement("div");
   topbar.className = "topbar";
   topbar.innerHTML = `
     <div class="searchWrap">
-      <input class="search" placeholder="Where are you delivering?...." />
+      <input class="search" id="searchInput" placeholder="Where are you delivering?...." />
     </div>
-  
-    <div class="profile">
+
+    <div class="profile" id="profileWrap">
       <div style="font-weight:900;">Shallow Seek</div>
-      <div class="avatar" id="avatarBtn" aria-label="Open profile menu"></div>
+      <div class="avatar" id="avatarBtn" aria-label="Open profile menu" tabindex="0"></div>
+      <div class="menu" id="profileMenu" role="menu" aria-label="Profile menu">
+        <div class="menuItem" data-action="change" role="menuitem">Change ID</div>
+        <div class="menuItem" data-action="logout" role="menuitem">Logout</div>
+      </div>
     </div>
   `;
 
-  // Stats cards
+  // Cards with IDs so we can update counts from DB
+  const stats = [
+    { title: "New Orders", id: "countNEW" },
+    { title: "In Queue", id: "countINQ" },
+    { title: "In Transit", id: "countINT" },
+    { title: "Delivered", id: "countDEL" },
+  ];
+
   const cards = document.createElement("section");
   cards.className = "cards";
   cards.setAttribute("aria-label", "Summary cards");
@@ -255,20 +294,28 @@
     card.className = "card";
     card.innerHTML = `
       <div class="cardTitle">${s.title}</div>
-      <div class="cardNum">${s.value}</div>
+      <div class="cardNum" id="${s.id}">0</div>
     `;
     cards.appendChild(card);
   });
 
-  // CTA
   const ctaRow = document.createElement("div");
   ctaRow.className = "ctaRow";
   ctaRow.innerHTML = `<button class="btnPrimary" id="findCourierBtn">Find a new courier</button>`;
 
-  // Orders panel
+  const errorBox = document.createElement("div");
+  errorBox.className = "errorBox";
+  errorBox.id = "dashError";
+  errorBox.textContent = "Failed to load orders from database.";
+
   const panel = document.createElement("section");
   panel.className = "panel";
   panel.setAttribute("aria-label", "Orders table");
+
+  const panelTitle = document.createElement("div");
+  panelTitle.className = "panelTitle";
+  panelTitle.textContent = "Order";
+
   const table = document.createElement("table");
   table.innerHTML = `
     <thead>
@@ -280,58 +327,21 @@
         <th>ETA</th>
       </tr>
     </thead>
-    <tbody></tbody>
+    <tbody id="ordersTbody"></tbody>
   `;
-
-  const tbody = table.querySelector("tbody");
-  orders.forEach((o) => {
-    const tr = document.createElement("tr");
-  
-    tr.style.cursor = "pointer";
-
-    tr.setAttribute("role", "link");
-    tr.setAttribute("tabindex", "0");
-  
-    tr.innerHTML = `
-      <td><b>${o.id}</b></td>
-      <td>${o.address}</td>
-      <td>${o.driver}</td>
-      <td>${o.status}</td>
-      <td>${o.eta}</td>
-    `;
-  
-    // Click to jump to the order details page
-    const go = () => {
-      window.location.href = `order.html?id=${o.id}`;
-    };
-  
-    tr.addEventListener("click", go);
-  
-    // Keyboard support (Enter / Space)
-    tr.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") go();
-    });
-  
-    tbody.appendChild(tr);
-  });
-
-  const panelTitle = document.createElement("div");
-  panelTitle.className = "panelTitle";
-  panelTitle.textContent = "Order";
 
   panel.appendChild(panelTitle);
   panel.appendChild(table);
 
-  // Map placeholder
   const map = document.createElement("section");
   map.className = "map";
   map.setAttribute("aria-label", "Map placeholder");
   map.textContent = "Map Placeholder (not functional)";
 
-  // Assemble
   main.appendChild(topbar);
   main.appendChild(cards);
   main.appendChild(ctaRow);
+  main.appendChild(errorBox);
   main.appendChild(panel);
   main.appendChild(map);
 
@@ -339,67 +349,130 @@
   layout.appendChild(main);
   app.appendChild(layout);
 
-  // ---------- Behaviors ----------
-  document.getElementById("findCourierBtn")?.addEventListener("click", () => {
-    alert("Placeholder: Find courier (not implemented).");
-  });
-  // ---------- Behaviors ----------
-  
-  // Find courier button (placeholder)
-  document.getElementById("findCourierBtn")?.addEventListener("click", () => {
-    alert("Placeholder: Find courier (not implemented).");
-  });
-  
-  
-  // ⭐ Profile menu (avatar dropdown)
-  const avatar = document.getElementById("avatarBtn");
-  
-  const menu = document.createElement("div");
-  menu.style.position = "absolute";
-  menu.style.top = "70px";
-  menu.style.right = "30px";
-  menu.style.background = "#fff";
-  menu.style.border = "1px solid #e9e9ee";
-  menu.style.borderRadius = "12px";
-  menu.style.boxShadow = "0 10px 24px rgba(0,0,0,.1)";
-  menu.style.padding = "8px";
-  menu.style.display = "none";
-  menu.style.zIndex = "1000";
-  
-  menu.innerHTML = `
-    <div data-action="change">Change ID</div>
-    <div data-action="logout">Logout</div>
-  `;
-  
-  document.body.appendChild(menu);
-  
-  
-  // Click on the avatar → open/close menu
-  avatar?.addEventListener("click", (e) => {
-    e.stopPropagation(); // 防止触发 document 点击关闭
-    menu.style.display =
-      menu.style.display === "none" ? "block" : "none";
-  });
-  
-  
-  // Click on menu item → Jump
-  menu.addEventListener("click", (e) => {
-    const action = e.target.dataset.action;
-  
-    if (action === "change") {
-      window.location.href = "login.html";   // Change ID → 登录页
+  // ---------- Helpers ----------
+  function escapeHtml(s) {
+    return String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function humanStatus(status) {
+    switch (status) {
+      case "NEW": return "New";
+      case "IN_QUEUE": return "In Queue";
+      case "IN_TRANSIT": return "In Transit";
+      case "DELIVERED": return "Delivered";
+      default: return status || "";
     }
-  
-    if (action === "logout") {
-      window.location.href = "landing.html"; // Logout → landing page
-    }
-  });
-  
-  document.addEventListener("click", () => {
-	  menu.style.display = "none";
+  }
+
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value);
+  }
+
+  function renderOrders(orders) {
+    const tbody = document.getElementById("ordersTbody");
+    if (!tbody) return;
+
+    tbody.innerHTML = "";
+
+    (orders || []).forEach((o) => {
+      const tr = document.createElement("tr");
+      tr.style.cursor = "pointer";
+      tr.setAttribute("role", "link");
+      tr.setAttribute("tabindex", "0");
+
+      const orderId = o.order_id;
+
+      tr.innerHTML = `
+        <td><b>${escapeHtml(orderId)}</b></td>
+        <td>${escapeHtml(o.address)}</td>
+        <td>${escapeHtml(o.driver)}</td>
+        <td>${escapeHtml(humanStatus(o.status))}</td>
+        <td>${escapeHtml(o.eta)}</td>
+      `;
+
+      const go = () => {
+        window.location.href = `${FRONTEND}/order.html?id=${encodeURIComponent(orderId)}`;
+      };
+      tr.addEventListener("click", go);
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") go();
+      });
+
+      tbody.appendChild(tr);
     });
+  }
+
+  // ---------- Behaviors ----------
+  document.getElementById("findCourierBtn")?.addEventListener("click", () => {
+    alert("Placeholder: Find courier (not implemented).");
+  });
+
+  // Profile menu
+  const avatar = document.getElementById("avatarBtn");
+  const menu = document.getElementById("profileMenu");
+
+  const toggleMenu = () => {
+    if (!menu) return;
+    menu.style.display = (menu.style.display === "block") ? "none" : "block";
+  };
+
+  avatar?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleMenu();
+  });
+
+  avatar?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleMenu();
+    }
+  });
+
+  menu?.addEventListener("click", (e) => {
+    const action = e.target?.dataset?.action;
+    if (action === "change") {
+      // Change ID -> go to login
+      window.location.href = LOGIN_PAGE;
+    } else if (action === "logout") {
+      // Logout -> go to landing
+      window.location.href = LANDING_PAGE;
+    }
+  });
+
+  document.addEventListener("click", () => {
+    if (menu) menu.style.display = "none";
+  });
+
+  // Load from DB (via PHP API)
+  async function loadDashboardData() {
+    const err = document.getElementById("dashError");
+    try {
+      const res = await fetch(API_ORDERS_SUMMARY, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      const counts = data.counts || {};
+      setText("countNEW", counts.NEW ?? 0);
+      setText("countINQ", counts.IN_QUEUE ?? 0);
+      setText("countINT", counts.IN_TRANSIT ?? 0);
+      setText("countDEL", counts.DELIVERED ?? 0);
+
+      renderOrders(data.orders || []);
+
+      if (err) err.style.display = "none";
+    } catch (e) {
+      console.error("Failed to load dashboard data:", e);
+      if (err) err.style.display = "block";
+    }
+  }
+
+  loadDashboardData();
 })();
-
-
 
 
