@@ -14,7 +14,7 @@
       --blue:#0b66ff;
       --shadow: 0 10px 30px rgba(0,0,0,.08);
       --radius2:24px;
-      --sidebarW: 240px;
+      --sidebarW: 260px;
       font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
     }
 
@@ -27,7 +27,7 @@
       width:var(--sidebarW);
       background:#fff;
       border-right:1px solid var(--line);
-      padding:18px 14px;
+      padding:22px 16px;
     }
     .brand{ font-weight:700; margin:6px 10px 18px; }
     .nav{ display:flex; flex-direction:column; gap:6px; margin-top:10px; }
@@ -278,17 +278,61 @@
       .sidebar{ display:none; }
       .stats{ grid-template-columns: 1fr; }
     }
+
+    /* Dashboard-style sidebar */
+    .sidebar{
+      border-right:1px solid var(--line);
+      padding:22px 16px;
+      background:#fff;
+    }
+
+    .logo{
+      font-weight:800;
+      font-size:18px;
+      margin-bottom:18px;
+    }
+
+    .nav{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      margin-top:10px;
+    }
+
+    .navLink{
+      padding:10px 12px;
+      border-radius:12px;
+      color:#111827;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-weight:600;
+      text-decoration:none;
+    }
+
+    .navLink:hover{
+      background:#f3f4f6;
+    }
+
+    .navLink.active{
+      background:#eef2ff;
+      font-weight:800;
+      border:1px solid #dbeafe;
+    }
+
+
+
   </style>
 </head>
 
 <body>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Delivery app</div>
-      <nav class="nav">
-        <a href="#"><span class="icon">🏠</span> Dashboard</a>
-        <a href="#"><span class="icon">🧾</span> Orders</a>
-        <a class="active" href="#"><span class="icon">⚙️</span> Management</a>
+      <div class="logo">Delivery app</div>
+      <nav class="nav" aria-label="Sidebar navigation">
+        <a class="navLink" href="./dashboard.html">Dashboard</a>
+        <a class="navLink" href="#">Orders</a>
+        <a class="navLink active" href="./management.php">Management</a>
       </nav>
     </aside>
 
