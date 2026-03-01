@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import './AuthForms.css';
 
@@ -7,6 +8,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || '';
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,7 +31,8 @@ export default function Login() {
       const data = await res.json();
 
       if (data.success) {
-        navigate('/dashboard');
+        login(form.email);
+        navigate('/dashboard', { replace: true });
       } else {
         setError('Invalid email or password.');
       }

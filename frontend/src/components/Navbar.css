@@ -55,6 +55,12 @@
   opacity: 0.85;
 }
 
+.navbar__btn--logout {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* Mobile */
 @media (max-width: 480px) {
   .navbar__container {
