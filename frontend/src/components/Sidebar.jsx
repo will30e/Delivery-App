@@ -4,8 +4,8 @@ import './Sidebar.css';
 export default function Sidebar() {
   return (
     <aside className="sidebar">
-      <h2 className="sidebar__title">Delivery app</h2>
-      <nav className="sidebar__nav">
+      <div className="sidebar__logo">Delivery app</div>
+      <nav className="sidebar__nav" aria-label="Sidebar navigation">
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
@@ -50,4 +50,3 @@ export default function Sidebar() {
     </aside>
   );
 }
-
