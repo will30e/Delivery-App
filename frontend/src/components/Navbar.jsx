@@ -2,10 +2,17 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './Navbar.css';
 
+const DASHBOARD_PATHS = ['/dashboard', '/orders', '/management'];
+
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, logout } = useAuth();
+
+  // Hide navbar on dashboard/orders/management pages (they have their own top bar)
+  if (DASHBOARD_PATHS.includes(location.pathname)) {
+    return null;
+  }
 
   const handleLogout = () => {
     logout();
