@@ -26,16 +26,6 @@ const INITIAL_COURIERS = [
   { id: 16, name: 'Ben Carter', address: 'Upper West', status: 'available' },
 ];
 
-const INITIAL_DELIVERIES = [
-  { id: '#DEL-1024', courier: 'Sarah Jennings', pickUp: '123 Main St. Downtown', dropOff: '67 Rice Lane, Kings park', items: 4, eta: '20mins' },
-  { id: '#DEL-1025', courier: 'Marcus Hill', pickUp: '88 Market St. Uptown', dropOff: '12 Ocean Ave, Bayview', items: 2, eta: '14mins' },
-  { id: '#DEL-1026', courier: 'Nina Patel', pickUp: '5 Union Sq, Center', dropOff: '221 Pine Rd, West End', items: 6, eta: '28mins' },
-  { id: '#DEL-1027', courier: 'Aisha Brown', pickUp: '44 River Rd, East', dropOff: '9 Lake Dr, Northside', items: 3, eta: '19mins' },
-  { id: '#DEL-1028', courier: 'Carlos Vega', pickUp: '300 5th Ave, Midtown', dropOff: '17 Pearl St, Harbor', items: 5, eta: '31mins' },
-  { id: '#DEL-1029', courier: 'Theo Grant', pickUp: '19 Broadway, South', dropOff: '66 Hill St, Ridge', items: 1, eta: '10mins' },
-  { id: '#DEL-1030', courier: 'Zara Khan', pickUp: '72 Cedar St, West', dropOff: '4 Maple Ave, Old Town', items: 7, eta: '36mins' },
-];
-
 const STATS = [
   { label: 'Avg.Time of Delivery:', value: '22 mins' },
   { label: 'Pending deliveries:', value: '14' },
@@ -51,7 +41,8 @@ export default function Management() {
   const modalRef = useRef(null);
 
   const [couriers, setCouriers] = useState(INITIAL_COURIERS);
-  const [deliveries, setDeliveries] = useState(INITIAL_DELIVERIES);
+  const [deliveries, setDeliveries] = useState([]);
+  const [deliveriesLoading, setDeliveriesLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Driver assignment modal state
@@ -59,6 +50,46 @@ export default function Management() {
   const [availableDrivers, setAvailableDrivers] = useState([]);
   const [driversLoading, setDriversLoading] = useState(false);
   const [assignError, setAssignError] = useState(null);
+
+  // Fetch real orders from backend on mount
+  useEffect(() => {
+    if (!user?.email) {
+      setDeliveriesLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    fetch(
+      `${API_BASE}/api/orders.php?email=${encodeURIComponent(user.email)}`,
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (data.success && Array.isArray(data.orders)) {
+          setDeliveries(
+            data.orders.map((o) => ({
+              id: o.order_id,
+              courier: o.driver || 'Unassigned',
+              pickUp: o.address,
+              status: o.status,
+              eta: o.eta || '',
+            }))
+          );
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.error('Failed to load orders:', err);
+        }
+      })
+      .finally(() => setDeliveriesLoading(false));
+
+    return () => controller.abort();
+  }, [user]);
 
   // Close profile dropdown on outside click
   useEffect(() => {
@@ -279,47 +310,49 @@ export default function Management() {
             </div>
 
             <div className="mgmt-deliveries-scroller" ref={scrollerRef}>
-              {deliveries.map((d) => (
-                <div className="mgmt-delivery-card" key={d.id}>
-                  <div className="mgmt-del__id">{d.id}</div>
-                  <div className="mgmt-del__courier">Your Courier: {d.courier}</div>
+              {deliveriesLoading ? (
+                <div className="mgmt-modal__status">Loading deliveries…</div>
+              ) : deliveries.length === 0 ? (
+                <div className="mgmt-modal__status">No deliveries found.</div>
+              ) : (
+                deliveries.map((d) => (
+                  <div className="mgmt-delivery-card" key={d.id}>
+                    <div className="mgmt-del__id">{d.id}</div>
+                    <div className="mgmt-del__courier">
+                      Your Courier: {d.courier}
+                    </div>
 
-                  <button
-                    type="button"
-                    className="mgmt-assign-btn"
-                    onClick={() => setAssigningDeliveryId(d.id)}
-                  >
-                    Find a new courier
-                  </button>
+                    <button
+                      type="button"
+                      className="mgmt-assign-btn"
+                      onClick={() => setAssigningDeliveryId(d.id)}
+                    >
+                      Find a new courier
+                    </button>
 
-                  <div className="mgmt-route">
-                    <div className="mgmt-route__pin">&#x1F4CD;</div>
-                    <div>
-                      <div className="mgmt-route__label">Pick up:</div>
-                      <div className="mgmt-route__addr">{d.pickUp}</div>
+                    <div className="mgmt-route">
+                      <div className="mgmt-route__pin">&#x1F4CD;</div>
+                      <div>
+                        <div className="mgmt-route__label">Address:</div>
+                        <div className="mgmt-route__addr">{d.pickUp}</div>
+                      </div>
+                    </div>
+
+                    <div className="mgmt-del__meta">
+                      <div className="mgmt-meta-item">
+                        <div className="mgmt-meta-icon">&#x1F4CB;</div>
+                        <div className="mgmt-meta-val">{d.status}</div>
+                      </div>
+                      {d.eta && (
+                        <div className="mgmt-meta-item">
+                          <div className="mgmt-meta-icon">&#x1F552;</div>
+                          <div className="mgmt-meta-val">{d.eta}</div>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="mgmt-divider" />
-                  <div className="mgmt-route">
-                    <div className="mgmt-route__pin">&#x1F4CD;</div>
-                    <div>
-                      <div className="mgmt-route__label">Drop off:</div>
-                      <div className="mgmt-route__addr">{d.dropOff}</div>
-                    </div>
-                  </div>
-
-                  <div className="mgmt-del__meta">
-                    <div className="mgmt-meta-item">
-                      <div className="mgmt-meta-icon">&#x1F4E6;</div>
-                      <div className="mgmt-meta-val">{d.items} item{d.items !== 1 ? 's' : ''}</div>
-                    </div>
-                    <div className="mgmt-meta-item">
-                      <div className="mgmt-meta-icon">&#x1F552;</div>
-                      <div className="mgmt-meta-val">{d.eta}</div>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </section>
