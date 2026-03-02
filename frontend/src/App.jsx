@@ -9,6 +9,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import Confirm from './pages/Confirm';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
+import Management from './pages/Management';
 
 export default function App() {
   return (
@@ -34,6 +35,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Orders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/management"
+            element={
+              <ProtectedRoute>
+                <Management />
               </ProtectedRoute>
             }
           />
