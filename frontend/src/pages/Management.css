@@ -10,72 +10,7 @@
   flex: 1;
   padding: 18px 22px 26px;
   min-width: 0;
-}
-
-/* ===== Top Bar ===== */
-.mgmt-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.mgmt-topbar__profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-}
-
-.mgmt-topbar__brand {
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--color-gray-900);
-}
-
-.mgmt-topbar__avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: #d1d5db;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-}
-
-.mgmt-topbar__chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--color-gray-500);
-}
-
-.mgmt-topbar__menu {
-  position: absolute;
-  top: 44px;
-  right: 0;
-  background: #fff;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  min-width: 150px;
-  z-index: 100;
-  overflow: hidden;
-}
-
-.mgmt-topbar__menu-item {
-  padding: 10px 16px;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.mgmt-topbar__menu-item:hover {
-  background: var(--color-gray-50);
+  overflow-x: hidden;
 }
 
 /* ===== Stat Cards ===== */
@@ -111,6 +46,7 @@
   grid-template-columns: 380px 1fr;
   gap: 14px;
   align-items: stretch;
+  min-width: 0;
 }
 
 .mgmt-panel {
@@ -122,6 +58,8 @@
   height: 560px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .mgmt-panel__header {
@@ -569,21 +507,124 @@
 
 @media (max-width: 740px) {
   .mgmt-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .mgmt-stat {
+    padding: 10px 12px;
+    min-height: 56px;
+    border-radius: 12px;
+  }
+
+  .mgmt-stat__value {
+    font-size: 16px;
   }
 
   .mgmt-main {
-    padding: 14px 12px 20px;
+    padding: 10px 10px 20px;
+  }
+
+  .mgmt-panel {
+    height: auto;
+    max-height: 420px;
+  }
+
+  .mgmt-courier-card {
+    padding: 12px;
+    min-height: 80px;
+    border-radius: 18px;
+  }
+
+  .mgmt-courier__name {
+    font-size: 15px;
+    max-width: 140px;
+  }
+
+  .mgmt-courier__photo {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mgmt-delivery-card {
+    min-width: 220px;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+  }
+
+  .mgmt-del__id {
+    font-size: 16px;
+  }
+
+  .mgmt-del__courier {
+    font-size: 13px;
+  }
+
+  .mgmt-assign-btn {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+
+  .mgmt-route__pin {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .mgmt-route {
+    grid-template-columns: 40px 1fr;
+    gap: 8px;
+    padding: 8px 0 4px;
+  }
+
+  .mgmt-route__addr {
+    font-size: 13px;
+  }
+
+  .mgmt-meta-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .mgmt-meta-val {
+    font-size: 15px;
+  }
+
+  .mgmt-del__meta {
+    gap: 6px;
   }
 
   .mgmt-modal-overlay {
-    padding: 12px;
+    padding: 0;
     align-items: flex-end;
   }
 
   .mgmt-modal {
     max-width: 100%;
-    max-height: 70vh;
+    max-height: 80vh;
     border-radius: 20px 20px 0 0;
+  }
+
+  .mgmt-modal__title {
+    font-size: 14px;
+  }
+
+  .mgmt-modal__driver {
+    padding: 14px;
+    min-height: 44px;
+  }
+
+  .mgmt-modal__driver-photo {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .mgmt-x-btn {
+    width: 38px;
+    height: 38px;
   }
 }

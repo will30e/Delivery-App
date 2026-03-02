@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import DashTopBar from '../components/DashTopBar';
 import './Management.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
@@ -34,16 +35,14 @@ const STATS = [
 ];
 
 export default function Management() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const menuRef = useRef(null);
   const scrollerRef = useRef(null);
   const modalRef = useRef(null);
 
   const [couriers, setCouriers] = useState(INITIAL_COURIERS);
   const [deliveries, setDeliveries] = useState([]);
   const [deliveriesLoading, setDeliveriesLoading] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   // Driver assignment modal state
   const [assigningDeliveryId, setAssigningDeliveryId] = useState(null);
@@ -90,17 +89,6 @@ export default function Management() {
 
     return () => controller.abort();
   }, [user]);
-
-  // Close profile dropdown on outside click
-  useEffect(() => {
-    const handleClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
-  }, []);
 
   // Convert vertical wheel to horizontal scroll on deliveries panel
   useEffect(() => {
@@ -170,11 +158,6 @@ export default function Management() {
     return () => { document.body.style.overflow = ''; };
   }, [assigningDeliveryId]);
 
-  const handleLogout = useCallback(() => {
-    logout();
-    navigate('/', { replace: true });
-  }, [logout, navigate]);
-
   const removeCourier = useCallback((id) => {
     setCouriers((prev) => prev.filter((c) => c.id !== id));
   }, []);
@@ -219,36 +202,7 @@ export default function Management() {
       <Sidebar />
 
       <main className="mgmt-main">
-        {/* Top bar */}
-        <div className="mgmt-topbar">
-          <div className="mgmt-topbar__profile" ref={menuRef}>
-            <span className="mgmt-topbar__brand">Shallow Seek</span>
-            <div
-              className="mgmt-topbar__avatar"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuOpen(!menuOpen); } }}
-              tabIndex={0}
-              role="button"
-              aria-label="Open profile menu"
-            >
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
-            </div>
-            <svg className="mgmt-topbar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-
-            {menuOpen && (
-              <div className="mgmt-topbar__menu" role="menu">
-                <div className="mgmt-topbar__menu-item" role="menuitem" onClick={() => { setMenuOpen(false); navigate('/login'); }}>
-                  Change ID
-                </div>
-                <div className="mgmt-topbar__menu-item" role="menuitem" onClick={() => { setMenuOpen(false); handleLogout(); }}>
-                  Logout
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        <DashTopBar />
 
         {/* Stat cards */}
         <section className="mgmt-stats" aria-label="Summary statistics">
