@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import DashTopBar from '../components/DashTopBar';
 import './Dashboard.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
@@ -17,14 +18,12 @@ function humanStatus(status) {
 }
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const menuRef = useRef(null);
 
   const [counts, setCounts] = useState({ NEW: 0, IN_QUEUE: 0, IN_TRANSIT: 0, DELIVERED: 0 });
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user?.email) return;
@@ -50,22 +49,6 @@ export default function Dashboard() {
     load();
   }, [user]);
 
-  // Close profile menu on outside click
-  useEffect(() => {
-    const handleClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
-  }, []);
-
-  const handleLogout = () => {
-    logout();
-    navigate('/', { replace: true });
-  };
-
   const stats = [
     { title: 'New Orders', value: counts.NEW },
     { title: 'In Queue', value: counts.IN_QUEUE },
@@ -78,8 +61,7 @@ export default function Dashboard() {
       <Sidebar />
 
       <main className="dash-main">
-        {/* Top bar */}
-        <div className="dash-topbar">
+        <DashTopBar>
           <div className="dash-topbar__search-wrap">
             <input
               type="text"
@@ -87,40 +69,7 @@ export default function Dashboard() {
               placeholder="Where are you delivering?...."
             />
           </div>
-
-          <div className="dash-topbar__profile" ref={menuRef}>
-            <span className="dash-topbar__brand">Shallow Seek</span>
-            <div
-              className="dash-topbar__avatar"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuOpen(!menuOpen); } }}
-              tabIndex={0}
-              role="button"
-              aria-label="Open profile menu"
-            >
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
-            </div>
-
-            {menuOpen && (
-              <div className="dash-topbar__menu" role="menu">
-                <div
-                  className="dash-topbar__menu-item"
-                  role="menuitem"
-                  onClick={() => { setMenuOpen(false); navigate('/login'); }}
-                >
-                  Change ID
-                </div>
-                <div
-                  className="dash-topbar__menu-item"
-                  role="menuitem"
-                  onClick={() => { setMenuOpen(false); handleLogout(); }}
-                >
-                  Logout
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        </DashTopBar>
 
         {/* Summary cards */}
         <section className="dash-cards" aria-label="Summary cards">

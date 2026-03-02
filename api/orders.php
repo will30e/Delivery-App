@@ -1,7 +1,7 @@
 <?php
 header("Content-Type: application/json");
 header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+header("Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -97,6 +97,30 @@ if ($method === 'GET') {
     } else {
         http_response_code(500);
         echo json_encode(["success" => false, "error" => $conn->error]);
+    }
+
+    $stmt->close();
+} elseif ($method === 'PATCH') {
+    $data = json_decode(file_get_contents("php://input"), true);
+
+    $order_id = $data["order_id"] ?? "";
+    $driver   = $data["driver"] ?? "";
+
+    if ($order_id === "" || $driver === "") {
+        http_response_code(400);
+        echo json_encode(["success" => false, "error" => "Missing required fields (order_id, driver)"]);
+        exit;
+    }
+
+    $stmt = $conn->prepare("UPDATE orders SET driver = ? WHERE order_id = ?");
+    $stmt->bind_param("ss", $driver, $order_id);
+    $stmt->execute();
+
+    if ($stmt->affected_rows === 0) {
+        http_response_code(404);
+        echo json_encode(["success" => false, "error" => "Order not found"]);
+    } else {
+        echo json_encode(["success" => true]);
     }
 
     $stmt->close();

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
@@ -50,20 +51,7 @@ export default function Orders() {
       <Sidebar />
 
       <main className="orders-main">
-        {/* Top bar */}
-        <div className="orders-topbar">
-          <div className="orders-topbar__right">
-            <span className="orders-topbar__brand">Shallow Seek</span>
-            <div className="orders-topbar__avatar">
-              <span className="orders-topbar__avatar-img">
-                {user?.email?.charAt(0).toUpperCase() || 'U'}
-              </span>
-              <svg className="orders-topbar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </div>
-          </div>
-        </div>
+        <DashTopBar />
 
         {/* Search */}
         <div className="orders-search">
