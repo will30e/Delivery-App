@@ -1,8 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import './Management.css';
+
+const API_BASE = import.meta.env.VITE_API_BASE || '';
 
 const INITIAL_COURIERS = [
   { id: 1, name: 'Sam Kelly', address: '123 New York', status: 'unavailable', photo: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=60' },
@@ -24,7 +26,7 @@ const INITIAL_COURIERS = [
   { id: 16, name: 'Ben Carter', address: 'Upper West', status: 'available' },
 ];
 
-const DELIVERIES = [
+const INITIAL_DELIVERIES = [
   { id: '#DEL-1024', courier: 'Sarah Jennings', pickUp: '123 Main St. Downtown', dropOff: '67 Rice Lane, Kings park', items: 4, eta: '20mins' },
   { id: '#DEL-1025', courier: 'Marcus Hill', pickUp: '88 Market St. Uptown', dropOff: '12 Ocean Ave, Bayview', items: 2, eta: '14mins' },
   { id: '#DEL-1026', courier: 'Nina Patel', pickUp: '5 Union Sq, Center', dropOff: '221 Pine Rd, West End', items: 6, eta: '28mins' },
@@ -46,10 +48,19 @@ export default function Management() {
   const navigate = useNavigate();
   const menuRef = useRef(null);
   const scrollerRef = useRef(null);
+  const modalRef = useRef(null);
 
   const [couriers, setCouriers] = useState(INITIAL_COURIERS);
+  const [deliveries, setDeliveries] = useState(INITIAL_DELIVERIES);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Driver assignment modal state
+  const [assigningDeliveryId, setAssigningDeliveryId] = useState(null);
+  const [availableDrivers, setAvailableDrivers] = useState([]);
+  const [driversLoading, setDriversLoading] = useState(false);
+  const [assignError, setAssignError] = useState(null);
+
+  // Close profile dropdown on outside click
   useEffect(() => {
     const handleClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -77,14 +88,100 @@ export default function Management() {
     return () => el.removeEventListener('wheel', handler);
   }, []);
 
-  const handleLogout = () => {
+  // Fetch available drivers when modal opens
+  useEffect(() => {
+    if (!assigningDeliveryId) return;
+
+    const controller = new AbortController();
+    setDriversLoading(true);
+    setAssignError(null);
+
+    fetch(`${API_BASE}/api/drivers.php?status=available`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (data.success) {
+          setAvailableDrivers(data.drivers || []);
+        } else {
+          throw new Error(data.error || 'Failed to load drivers');
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          setAssignError('Failed to load available drivers.');
+        }
+      })
+      .finally(() => setDriversLoading(false));
+
+    return () => controller.abort();
+  }, [assigningDeliveryId]);
+
+  // Close modal on Escape key
+  useEffect(() => {
+    if (!assigningDeliveryId) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') closeModal();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [assigningDeliveryId]);
+
+  // Prevent body scroll while modal is open
+  useEffect(() => {
+    if (assigningDeliveryId) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [assigningDeliveryId]);
+
+  const handleLogout = useCallback(() => {
     logout();
     navigate('/', { replace: true });
-  };
+  }, [logout, navigate]);
 
-  const removeCourier = (id) => {
+  const removeCourier = useCallback((id) => {
     setCouriers((prev) => prev.filter((c) => c.id !== id));
-  };
+  }, []);
+
+  const closeModal = useCallback(() => {
+    setAssigningDeliveryId(null);
+    setAvailableDrivers([]);
+    setAssignError(null);
+  }, []);
+
+  const handleAssignDriver = useCallback(async (driverName) => {
+    if (!assigningDeliveryId) return;
+
+    setAssignError(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/orders.php`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: assigningDeliveryId, driver: driverName }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setDeliveries((prev) =>
+          prev.map((d) =>
+            d.id === assigningDeliveryId ? { ...d, courier: driverName } : d
+          )
+        );
+        closeModal();
+      } else {
+        setAssignError(data.error || 'Failed to assign driver.');
+      }
+    } catch {
+      setAssignError('Network error. Please try again.');
+    }
+  }, [assigningDeliveryId, closeModal]);
 
   return (
     <div className="mgmt-layout">
@@ -182,10 +279,18 @@ export default function Management() {
             </div>
 
             <div className="mgmt-deliveries-scroller" ref={scrollerRef}>
-              {DELIVERIES.map((d) => (
+              {deliveries.map((d) => (
                 <div className="mgmt-delivery-card" key={d.id}>
                   <div className="mgmt-del__id">{d.id}</div>
                   <div className="mgmt-del__courier">Your Courier: {d.courier}</div>
+
+                  <button
+                    type="button"
+                    className="mgmt-assign-btn"
+                    onClick={() => setAssigningDeliveryId(d.id)}
+                  >
+                    Find a new courier
+                  </button>
 
                   <div className="mgmt-route">
                     <div className="mgmt-route__pin">&#x1F4CD;</div>
@@ -219,6 +324,68 @@ export default function Management() {
           </div>
         </section>
       </main>
+
+      {/* Driver assignment modal */}
+      {assigningDeliveryId && (
+        <div
+          className="mgmt-modal-overlay"
+          onClick={closeModal}
+          role="presentation"
+        >
+          <div
+            className="mgmt-modal"
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select a driver"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mgmt-modal__header">
+              <h3 className="mgmt-modal__title">
+                Assign Driver — {assigningDeliveryId}
+              </h3>
+              <button
+                type="button"
+                className="mgmt-modal__close"
+                onClick={closeModal}
+                aria-label="Close"
+              >
+                &#x2715;
+              </button>
+            </div>
+
+            <div className="mgmt-modal__body">
+              {driversLoading ? (
+                <div className="mgmt-modal__status">Loading drivers…</div>
+              ) : availableDrivers.length === 0 && !assignError ? (
+                <div className="mgmt-modal__status">No available drivers</div>
+              ) : (
+                availableDrivers.map((driver) => (
+                  <button
+                    type="button"
+                    key={driver.id}
+                    className="mgmt-modal__driver"
+                    onClick={() => handleAssignDriver(driver.name)}
+                  >
+                    <div className="mgmt-modal__driver-photo">
+                      {driver.name.charAt(0)}
+                    </div>
+                    <div className="mgmt-modal__driver-info">
+                      <div className="mgmt-modal__driver-name">{driver.name}</div>
+                      <div className="mgmt-modal__driver-addr">{driver.address}</div>
+                    </div>
+                    <span className="mgmt-badge mgmt-badge--available">Available</span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            {assignError && (
+              <div className="mgmt-modal__error">{assignError}</div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
