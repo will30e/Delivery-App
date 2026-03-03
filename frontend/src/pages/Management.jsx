@@ -5,7 +5,7 @@ import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Management.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const INITIAL_COURIERS = [
   { id: 1, name: 'Sam Kelly', address: '123 New York', status: 'unavailable', photo: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=60' },

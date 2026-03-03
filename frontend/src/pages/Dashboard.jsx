@@ -5,7 +5,7 @@ import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Dashboard.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
 function humanStatus(status) {
   switch (status) {

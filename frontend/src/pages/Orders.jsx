@@ -4,7 +4,7 @@ import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export default function Orders() {
   const { user } = useAuth();
