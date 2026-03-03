@@ -5,7 +5,7 @@ NODE_DIR="$HOME/node-v24.14.0-linux-x64"
 
 if [ ! -d "$NODE_DIR" ]; then
   echo "Extracting Node from nvm cache..."
-  tar -xJf "$HOME/.nvm/.cache/bin/node-v24.14.0-linux-x64/node-v24.14.0-linux-x64.tar.xz" -C "$HOME"
+  tar -xJvf "$HOME/.nvm/.cache/bin/node-v24.14.0-linux-x64/node-v24.14.0-linux-x64.tar.xz" -C "$HOME"
 fi
 
 export PATH="$NODE_DIR/bin:$PATH"
