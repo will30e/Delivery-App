@@ -8,6 +8,7 @@ if [ ! -d "$NODE_DIR" ]; then
   tar -xJvf "$HOME/.nvm/.cache/bin/node-v24.14.0-linux-x64/node-v24.14.0-linux-x64.tar.xz" -C "$HOME"
 fi
 
+chmod +x "$NODE_DIR/bin/"*
 export PATH="$NODE_DIR/bin:$PATH"
 
 echo "Node: $(node --version)"
