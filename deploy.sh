@@ -1,13 +1,14 @@
 #!/bin/bash
 set -e
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+NODE_DIR="$HOME/node-v24.14.0-linux-x64"
 
-nvm use --lts --silent 2>/dev/null || {
-  echo "Installing Node LTS via nvm..."
-  nvm install --lts
-}
+if [ ! -d "$NODE_DIR" ]; then
+  echo "Extracting Node from nvm cache..."
+  tar -xJf "$HOME/.nvm/.cache/bin/node-v24.14.0-linux-x64/node-v24.14.0-linux-x64.tar.xz" -C "$HOME"
+fi
+
+export PATH="$NODE_DIR/bin:$PATH"
 
 echo "Node: $(node --version)"
 echo "npm:  $(npm --version)"
