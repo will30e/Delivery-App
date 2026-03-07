@@ -6,7 +6,8 @@ header("Content-Type: application/json; charset=UTF-8");
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowed = [
   "http://localhost:5173",
-  "https://aptitude.cse.buffalo.edu"
+  "https://aptitude.cse.buffalo.edu",
+  "https://cattle.cse.buffalo.edu"
 ];
 
 if (in_array($origin, $allowed, true)) {
