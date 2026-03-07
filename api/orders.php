@@ -22,55 +22,88 @@ if ($conn->connect_error) {
     exit;
 }
 
-$method = $_SERVER['REQUEST_METHOD'];
+/* =========================
+   GET: Read orders
+   ========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
-if ($method === 'GET') {
-    // Retrieve orders for a specific user by email
-    $email = $_GET["email"] ?? "";
+    $email = $_GET["email"] ?? null;
 
-    if ($email === "") {
-        http_response_code(400);
-        echo json_encode(["success" => false, "error" => "Missing email parameter"]);
+    if ($email) {
+        $stmt = $conn->prepare("
+            SELECT o.order_id, o.address, o.driver, o.status, o.eta
+            FROM orders o
+            INNER JOIN users u ON o.user_id = u.id
+            WHERE u.email = ?
+            ORDER BY o.id ASC
+        ");
+        $stmt->bind_param("s", $email);
+    } else {
+        $stmt = $conn->prepare("
+            SELECT order_id, address, driver, status, eta
+            FROM orders
+            ORDER BY id ASC
+        ");
+    }
+
+    if (!$stmt) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "error" => "Failed to prepare query"]);
         exit;
     }
 
-    $stmt = $conn->prepare(
-        "SELECT o.order_id, o.address, o.driver, o.status, o.eta
-         FROM orders o
-         INNER JOIN users u ON o.user_id = u.id
-         WHERE u.email = ?
-         ORDER BY o.id ASC"
-    );
-    $stmt->bind_param("s", $email);
     $stmt->execute();
     $result = $stmt->get_result();
 
     $orders = [];
+    $counts = [
+        "NEW" => 0,
+        "IN_QUEUE" => 0,
+        "IN_TRANSIT" => 0,
+        "DELIVERED" => 0
+    ];
+
     while ($row = $result->fetch_assoc()) {
         $orders[] = $row;
+
+        $status = strtoupper(trim($row["status"]));
+        if (isset($counts[$status])) {
+            $counts[$status]++;
+        }
     }
 
     $stmt->close();
-    echo json_encode(["success" => true, "orders" => $orders]);
 
-} elseif ($method === 'POST') {
-    // Create a new order linked to a user
+    echo json_encode([
+        "success" => true,
+        "counts" => $counts,
+        "orders" => $orders
+    ]);
+
+    $conn->close();
+    exit;
+}
+
+/* =========================
+   POST: Create order
+   ========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = json_decode(file_get_contents("php://input"), true);
 
-    $order_id = $data["order_id"] ?? "";
-    $email    = $data["email"] ?? "";
-    $address  = $data["address"] ?? "";
-    $driver   = $data["driver"] ?? "";
-    $status   = $data["status"] ?? "New";
-    $eta      = $data["eta"] ?? "";
+    $email   = $data["email"] ?? "";
+    $orderId = $data["order_id"] ?? "";
+    $address = $data["address"] ?? "";
+    $driver  = $data["driver"] ?? "";
+    $status  = $data["status"] ?? "NEW";
+    $eta     = $data["eta"] ?? "";
 
-    if ($order_id === "" || $address === "" || $email === "") {
+    if ($email === "" || $orderId === "" || $address === "") {
         http_response_code(400);
-        echo json_encode(["success" => false, "error" => "Missing required fields (order_id, email, address)"]);
+        echo json_encode(["success" => false, "error" => "Missing required fields"]);
+        $conn->close();
         exit;
     }
 
-    // Look up the user ID from email
     $userStmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
     $userStmt->bind_param("s", $email);
     $userStmt->execute();
@@ -85,49 +118,59 @@ if ($method === 'GET') {
     }
 
     $userRow = $userResult->fetch_assoc();
-    $user_id = $userRow["id"];
+    $userId = $userRow["id"];
     $userStmt->close();
 
-    // Insert the order
-    $stmt = $conn->prepare("INSERT INTO orders (order_id, user_id, address, driver, status, eta) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("sissss", $order_id, $user_id, $address, $driver, $status, $eta);
+    $insertStmt = $conn->prepare("
+        INSERT INTO orders (order_id, user_id, address, driver, status, eta)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ");
+    $insertStmt->bind_param("sissss", $orderId, $userId, $address, $driver, $status, $eta);
 
-    if ($stmt->execute()) {
-        echo json_encode(["success" => true]);
+    if ($insertStmt->execute()) {
+        echo json_encode(["success" => true, "message" => "Order created"]);
     } else {
         http_response_code(500);
-        echo json_encode(["success" => false, "error" => $conn->error]);
+        echo json_encode(["success" => false, "error" => "Failed to create order"]);
     }
 
-    $stmt->close();
-} elseif ($method === 'PATCH') {
+    $insertStmt->close();
+    $conn->close();
+    exit;
+}
+
+/* =========================
+   PATCH: Update driver
+   ========================= */
+if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
     $data = json_decode(file_get_contents("php://input"), true);
 
-    $order_id = $data["order_id"] ?? "";
-    $driver   = $data["driver"] ?? "";
+    $orderId = $data["order_id"] ?? "";
+    $driver  = $data["driver"] ?? "";
 
-    if ($order_id === "" || $driver === "") {
+    if ($orderId === "") {
         http_response_code(400);
-        echo json_encode(["success" => false, "error" => "Missing required fields (order_id, driver)"]);
+        echo json_encode(["success" => false, "error" => "Missing order_id"]);
+        $conn->close();
         exit;
     }
 
     $stmt = $conn->prepare("UPDATE orders SET driver = ? WHERE order_id = ?");
-    $stmt->bind_param("ss", $driver, $order_id);
-    $stmt->execute();
+    $stmt->bind_param("ss", $driver, $orderId);
 
-    if ($stmt->affected_rows === 0) {
-        http_response_code(404);
-        echo json_encode(["success" => false, "error" => "Order not found"]);
+    if ($stmt->execute()) {
+        echo json_encode(["success" => true, "message" => "Driver updated"]);
     } else {
-        echo json_encode(["success" => true]);
+        http_response_code(500);
+        echo json_encode(["success" => false, "error" => "Failed to update driver"]);
     }
 
     $stmt->close();
-} else {
-    http_response_code(405);
-    echo json_encode(["success" => false, "error" => "Method not allowed"]);
+    $conn->close();
+    exit;
 }
 
+http_response_code(405);
+echo json_encode(["success" => false, "error" => "Method not allowed"]);
 $conn->close();
 ?>
