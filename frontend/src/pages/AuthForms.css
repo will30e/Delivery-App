@@ -140,6 +140,18 @@
   text-align: center;
 }
 
+/* ===== Success ===== */
+.auth-form__success {
+  font-size: 0.8rem;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--border-radius);
+  width: 100%;
+  text-align: center;
+}
+
 /* ===== Mobile ===== */
 @media (max-width: 480px) {
   .auth-form__title {
