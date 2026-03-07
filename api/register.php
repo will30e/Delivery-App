@@ -22,10 +22,15 @@ $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
 if ($email === "" || $password === "") {
     http_response_code(400);
-    echo json_encode(["error" => "Missing fields"]);
+    echo json_encode(["success" => false, "error" => "All fields are required."]);
     exit;
 }
 
+if (strlen($password) < 6) {
+    http_response_code(400);
+    echo json_encode(["success" => false, "error" => "Password must be at least 6 characters."]);
+    exit;
+}
 
 $sql = "INSERT INTO users (email, password_hash) VALUES (?, ?)";
 $stmt = $conn->prepare($sql);
@@ -34,7 +39,13 @@ $stmt->bind_param("ss", $email, $password_hash);
 if ($stmt->execute()) {
     echo json_encode(["success" => true]);
 } else {
-    echo json_encode(["success" => false, "error" => $conn->error]);
+    if ($stmt->errno === 1062) {
+        http_response_code(409);
+        echo json_encode(["success" => false, "error" => "Email already in use."]);
+    } else {
+        http_response_code(500);
+        echo json_encode(["success" => false, "error" => "Registration failed. Please try again."]);
+    }
 }
 
 $stmt->close();
