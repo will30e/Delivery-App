@@ -1,4 +1,6 @@
 <?php
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Headers: Content-Type");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
@@ -11,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . "/PHPMailer/src/Exception.php";
 require_once __DIR__ . "/PHPMailer/src/PHPMailer.php";
 require_once __DIR__ . "/PHPMailer/src/SMTP.php";
-
+require_once __DIR__ . "/db.php";
 
 
 header("Content-Type: application/json; charset=UTF-8");
@@ -36,18 +38,18 @@ if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 //$db = "cse442_2026_spring_team_e_db";
 //$user = "sliu224";
 //$pass = "50573862";
-$host = "localhost";
-$db = "cse442_2026_spring_team_e_db";
-$user = "root";
-$pass = ""; // XAMPP 默认空密码
+//$host = "localhost";
+//$db = "cse442_2026_spring_team_e_db";
+//$user = "root";
+//$pass = ""; // XAMPP 默认空密码
 
-$conn = new mysqli($host, $user, $pass, $db);
-if ($conn->connect_error) {
-  http_response_code(500);
-  echo json_encode(["success" => false, "error" => "DB connection failed"]);
-  exit;
-}
-$conn->set_charset("utf8mb4");
+//$conn = new mysqli($host, $user, $pass, $db);
+//if ($conn->connect_error) {
+//  http_response_code(500);
+//  echo json_encode(["success" => false, "error" => "DB connection failed"]);
+//  exit;
+//}
+//$conn->set_charset("utf8mb4");
 
 // ===== Find user =====
 $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
@@ -86,16 +88,12 @@ if (!$upd->execute()) {
 $upd->close();
 
 // ===== Reset link =====
-$FRONTEND_BASE = "http://localhost:5173"; // TODO: 部署后改成线上域名
-$reset_url = $FRONTEND_BASE . "/reset-password?token=" . urlencode($token) . "&email=" . urlencode($email);
+$FRONTEND_BASE = "https://cattle.cse.buffalo.edu/CSE442/2026-Spring/cse-442e/backup/frontend";
+$reset_url = $FRONTEND_BASE . "/#/reset-password?token=" . urlencode($token) . "&email=" . urlencode($email);
 
-// ===== PHPMailer =====
-require_once __DIR__ . "/PHPMailer/src/Exception.php";
-require_once __DIR__ . "/PHPMailer/src/PHPMailer.php";
-require_once __DIR__ . "/PHPMailer/src/SMTP.php";
 
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+
+
 
 // 126 SMTP
 $SMTP_HOST = "smtp.126.com";

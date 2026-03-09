@@ -2,8 +2,20 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 // ====== CORS ======
-$ALLOW_ORIGIN = "http://localhost:5173";
-header("Access-Control-Allow-Origin: $ALLOW_ORIGIN");
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowed = [
+  "http://localhost:5173",
+  "https://aptitude.cse.buffalo.edu",
+  "https://cattle.cse.buffalo.edu"
+];
+
+if (in_array($origin, $allowed, true)) {
+  header("Access-Control-Allow-Origin: $origin");
+} else {
+  // 兜底：不回 Origin 也行，避免线上直接被挡（你们也可以改成严格白名单）
+  header("Access-Control-Allow-Origin: *");
+}
 header("Access-Control-Allow-Headers: Content-Type");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
 
@@ -21,54 +33,50 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 $data = json_decode(file_get_contents("php://input"), true);
 $email = isset($data["email"]) ? trim($data["email"]) : "";
 $token = isset($data["token"]) ? trim($data["token"]) : "";
-$new_password = isset($data["new_password"]) ? $data["new_password"] : "";
+$new_password = isset($data["new_password"]) ? (string) $data["new_password"] : "";
 
+// ===== validate =====
 if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
   http_response_code(400);
   echo json_encode(["success" => false, "error" => "Invalid email."]);
   exit;
 }
+
 if ($token === "" || strlen($token) < 20) {
   http_response_code(400);
   echo json_encode(["success" => false, "error" => "Invalid token."]);
   exit;
 }
-//if ($new_password === "" || strlen($new_password) < 6) {
-//  http_response_code(400);
-//  echo json_encode(["success" => false, "error" => "Password must be at least 6 characters."]);
-//  exit;
-//}
 
-// ===== DB =====
-$DB_HOST = "aptitude.cse.buffalo.edu";
-$DB_USER = "sliu224";
-$DB_PASS = "50573862";
-$DB_NAME = "cse442_2026_spring_team_e_db";
-// $host = "localhost";
-//$db = "cse442_2026_spring_team_e_db";
-//$user = "root";
-//$pass = "";
+// 密码校验别注释：否则可重置为空
+if ($new_password === "" || strlen($new_password) < 8) {
+  http_response_code(400);
+  echo json_encode(["success" => false, "error" => "Password must be at least 8 characters."]);
+  exit;
+}
 
+// ===== DB: 直接复用你们的 db.php（最稳，不影响登录注册） =====
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-  $conn = new mysqli($host, $user, $pass, $db);
-  $conn->set_charset("utf8mb4");
+  require_once __DIR__ . "/db.php"; // 这里应该创建 $conn，并 set_charset
 
-  // 取出 token_hash + expires + password_hash
+  // 取出 token_hash + expires
   $stmt = $conn->prepare("SELECT reset_token_hash, reset_token_expires FROM users WHERE email = ? LIMIT 1");
   $stmt->bind_param("s", $email);
   $stmt->execute();
   $res = $stmt->get_result();
+
   if ($res->num_rows !== 1) {
     http_response_code(400);
-    echo json_encode(["success" => false, "error" => "Invalid link (email not found)."]);
+    echo json_encode(["success" => false, "error" => "Invalid link."]);
     exit;
   }
+
   $row = $res->fetch_assoc();
   $stmt->close();
 
-  if (!$row["reset_token_hash"] || !$row["reset_token_expires"]) {
+  if (empty($row["reset_token_hash"]) || empty($row["reset_token_expires"])) {
     http_response_code(400);
     echo json_encode(["success" => false, "error" => "Reset link is not active. Please request a new one."]);
     exit;
@@ -83,7 +91,7 @@ try {
     exit;
   }
 
-  // 校验 token
+  // 校验 token（sha256 hex）
   $token_hash = hash("sha256", $token);
   if (!hash_equals($row["reset_token_hash"], $token_hash)) {
     http_response_code(400);
@@ -91,16 +99,22 @@ try {
     exit;
   }
 
-  // 更新密码bcrypt
-  $new_password_hash = password_hash($new_password, PASSWORD_BCRYPT);
+  // 更新密码（推荐 PASSWORD_DEFAULT）
+  $new_password_hash = password_hash($new_password, PASSWORD_DEFAULT);
 
-  $upd = $conn->prepare("UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_token_expires = NULL WHERE email = ?");
+  // 成功后清空 token（防复用）
+  $upd = $conn->prepare(
+    "UPDATE users
+     SET password_hash = ?, reset_token_hash = NULL, reset_token_expires = NULL
+     WHERE email = ?"
+  );
   $upd->bind_param("ss", $new_password_hash, $email);
   $upd->execute();
   $upd->close();
 
-  echo json_encode(["success" => true]);
   $conn->close();
+  echo json_encode(["success" => true]);
+
 } catch (Throwable $e) {
   http_response_code(500);
   echo json_encode(["success" => false, "error" => "Server error."]);
