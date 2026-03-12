@@ -10,9 +10,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 $host = "localhost";
+$db = "cse442_2026_spring_team_e_db";
+$user = "root";
+$pass = "";
+
+
+/* $host = "localhost";
 $db   = "cse442_2026_spring_team_e_db";
 $user = "sliu224";
-$pass = "50573862";
+$pass = "50573862"; */
 
 $conn = new mysqli($host, $user, $pass, $db);
 
