@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Delivery App • Orders</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --panel:#ffffff;
+      --muted:#6b7280;
+      --text:#111827;
+      --line:#e5e7eb;
+      --blue:#0b66ff;
+      --indigo:#4f46e5;
+      --shadow: 0 10px 30px rgba(0,0,0,.08);
+      --sidebarW: 240px;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+
+    * { box-sizing:border-box; }
+    body{ margin:0; background:var(--bg); color:var(--text); }
+
+    .app{ display:flex; min-height:100vh; width:100%; }
+
+    /* Sidebar */
+    .sidebar{
+      width: var(--sidebarW);
+      background:#fff;
+      border-right:1px solid var(--line);
+      padding:18px 14px;
+      flex-shrink:0;
+    }
+    .brand{ font-weight:800; font-size:16px; margin:6px 10px 18px; color:#111827; }
+    .nav{ display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+    .nav a{
+      text-decoration:none;
+      color:#6b7280;
+      padding:10px 14px;
+      border-radius:10px;
+      display:block;
+      font-weight:500;
+      font-size:14px;
+    }
+    .nav a:hover{ background:#f3f4f6; color:#111827; }
+    .nav a.active{ background:#4f46e5; color:#fff; font-weight:700; }
+
+    /* Main */
+    .main{ flex:1; padding:24px 28px; min-width:0; }
+
+    /* Search + filter bar */
+    .toolbar{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      margin-bottom:20px;
+    }
+    .searchWrap{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:10px 14px;
+      flex:1;
+      max-width:520px;
+    }
+    .searchWrap svg{ color:var(--muted); flex-shrink:0; }
+    .searchWrap input{
+      border:none;
+      outline:none;
+      font-size:14px;
+      color:var(--text);
+      background:transparent;
+      width:100%;
+    }
+    .searchWrap input::placeholder{ color:var(--muted); }
+
+    .filterBtn{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:10px 16px;
+      font-size:14px;
+      font-weight:600;
+      color:var(--text);
+      cursor:pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .filterBtn:hover{ background:#f3f4f6; }
+    .filterBtn.active{ background:#eef2ff; border-color:#c7d2fe; color:var(--indigo); }
+
+    /* Filter dropdown */
+    .filterPanel{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.1);
+      padding:18px;
+      display:none;
+      flex-wrap:wrap;
+      gap:20px;
+      margin-bottom:14px;
+    }
+    .filterPanel.open{ display:flex; }
+
+    .filterGroup{ display:flex; flex-direction:column; gap:8px; min-width:140px; }
+    .filterGroup label{
+      font-size:11px;
+      font-weight:700;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.6px;
+    }
+    .filterGroup select,
+    .filterGroup input[type="date"]{
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:8px 10px;
+      font-size:13px;
+      color:var(--text);
+      outline:none;
+      background:#fff;
+    }
+    .filterGroup select:focus,
+    .filterGroup input[type="date"]:focus{ border-color:#a5b4fc; }
+
+    .filterActions{
+      display:flex;
+      align-items:flex-end;
+      gap:8px;
+    }
+    .btnApply{
+      background:var(--indigo);
+      color:#fff;
+      border:none;
+      border-radius:8px;
+      padding:8px 16px;
+      font-size:13px;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .btnApply:hover{ background:#4338ca; }
+    .btnClear{
+      background:#fff;
+      color:var(--muted);
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:8px 14px;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+    }
+    .btnClear:hover{ background:#f3f4f6; }
+
+    /* Active filter chips */
+    .chips{
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      margin-bottom:12px;
+    }
+    .chip{
+      display:flex;
+      align-items:center;
+      gap:6px;
+      background:#eef2ff;
+      color:var(--indigo);
+      border:1px solid #c7d2fe;
+      border-radius:999px;
+      padding:4px 10px;
+      font-size:12px;
+      font-weight:700;
+    }
+    .chip button{
+      background:none;
+      border:none;
+      cursor:pointer;
+      color:var(--indigo);
+      font-size:14px;
+      line-height:1;
+      padding:0;
+    }
+
+    /* Table panel */
+    .tablePanel{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:20px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .tableTitle{
+      font-weight:800;
+      font-size:18px;
+      padding:20px 24px 14px;
+      border-bottom:1px solid var(--line);
+    }
+
+    .tableWrap{
+      overflow-x:auto;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+    }
+    thead tr{
+      border-bottom:1px solid var(--line);
+    }
+    thead th{
+      padding:12px 24px;
+      text-align:left;
+      font-size:13px;
+      font-weight:700;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    tbody tr{
+      border-bottom:1px solid #f3f4f6;
+      transition: background .1s;
+    }
+    tbody tr:last-child{ border-bottom:none; }
+    tbody tr:hover{ background:#fafafa; }
+    tbody td{
+      padding:14px 24px;
+      font-size:14px;
+      color:var(--text);
+      white-space:nowrap;
+    }
+    .orderId{ font-weight:700; }
+
+    .statusBadge{
+      display:inline-block;
+      padding:4px 10px;
+      border-radius:999px;
+      font-size:12px;
+      font-weight:700;
+      border:1px solid transparent;
+    }
+    .status-new{ background:#dbeafe; color:#1d4ed8; border-color:#bfdbfe; }
+    .status-in-transit{ background:#fef9c3; color:#854d0e; border-color:#fde68a; }
+    .status-delivered{ background:#dcfce7; color:#166534; border-color:#bbf7d0; }
+    .status-cancelled{ background:#fee2e2; color:#991b1b; border-color:#fecaca; }
+
+    /* Pagination */
+    .pagination{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:14px 24px;
+      border-top:1px solid var(--line);
+      font-size:13px;
+      color:var(--muted);
+    }
+    .pageButtons{ display:flex; gap:6px; }
+    .pageBtn{
+      width:32px; height:32px;
+      border-radius:8px;
+      border:1px solid var(--line);
+      background:#fff;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+      color:var(--text);
+    }
+    .pageBtn:hover{ background:#f3f4f6; }
+    .pageBtn.active{ background:var(--indigo); color:#fff; border-color:var(--indigo); }
+
+    /* No results */
+    .noResults{
+      text-align:center;
+      padding:48px;
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    @media (max-width:740px){
+      .sidebar{ display:none; }
+      .main{ padding:16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">Delivery app</div>
+    <nav class="nav">
+      <a href="./dashboard.html">Dashboard</a>
+      <a class="active" href="./orders.html">Orders</a>
+      <a href="/s26-shallow-seek/management.php">Management</a>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="searchWrap">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search for ...."/>
+      </div>
+      <button class="filterBtn" id="filterToggle">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>
+        </svg>
+        Filter
+      </button>
+    </div>
+
+    <!-- Filter panel -->
+    <div class="filterPanel" id="filterPanel">
+      <div class="filterGroup">
+        <label>Status</label>
+        <select id="filterStatus">
+          <option value="">All Statuses</option>
+          <option value="New">New</option>
+          <option value="In Transit">In Transit</option>
+          <option value="Delivered">Delivered</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="filterGroup">
+        <label>Driver</label>
+        <select id="filterDriver">
+          <option value="">All Drivers</option>
+          <option value="Jay Patel">Jay Patel</option>
+          <option value="Sarah Jennings">Sarah Jennings</option>
+          <option value="Marcus Hill">Marcus Hill</option>
+          <option value="Nina Patel">Nina Patel</option>
+          <option value="Aisha Brown">Aisha Brown</option>
+        </select>
+      </div>
+      <div class="filterGroup">
+        <label>Date</label>
+        <input type="date" id="filterDate"/>
+      </div>
+      <div class="filterActions">
+        <button class="btnApply" id="applyFilter">Apply</button>
+        <button class="btnClear" id="clearFilter">Clear</button>
+      </div>
+    </div>
+
+    <!-- Active chips -->
+    <div class="chips" id="chipContainer"></div>
+
+    <!-- Table -->
+    <div class="tablePanel">
+      <div class="tableTitle">Order History</div>
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Address</th>
+              <th>Driver</th>
+              <th>Status</th>
+              <th>ETA</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+        <div class="noResults" id="noResults" style="display:none;">No orders match your filters.</div>
+      </div>
+      <div class="pagination">
+        <span id="pageInfo"></span>
+        <div class="pageButtons" id="pageButtons"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ── Data ──
+  const allOrders = [
+    { id:'D1001', address:'123 New York', driver:'Jay Patel',      status:'New',        eta:'12:40 PM', date:'2026-02-26' },
+    { id:'D1002', address:'456 Broadway', driver:'Sarah Jennings', status:'In Transit',  eta:'12:55 PM', date:'2026-02-26' },
+    { id:'D1003', address:'789 5th Ave',  driver:'Marcus Hill',    status:'Delivered',  eta:'01:10 PM', date:'2026-02-26' },
+    { id:'D1004', address:'321 Park Ave', driver:'Nina Patel',     status:'New',        eta:'01:20 PM', date:'2026-02-26' },
+    { id:'D1005', address:'99 Wall St',   driver:'Jay Patel',      status:'Cancelled',  eta:'01:30 PM', date:'2026-02-25' },
+    { id:'D1006', address:'14 Main St',   driver:'Aisha Brown',    status:'Delivered',  eta:'01:40 PM', date:'2026-02-25' },
+    { id:'D1007', address:'55 Canal St',  driver:'Jay Patel',      status:'In Transit', eta:'01:50 PM', date:'2026-02-25' },
+    { id:'D1008', address:'77 Lexington', driver:'Sarah Jennings', status:'New',        eta:'02:00 PM', date:'2026-02-25' },
+    { id:'D1009', address:'88 Madison',   driver:'Marcus Hill',    status:'Delivered',  eta:'02:10 PM', date:'2026-02-24' },
+    { id:'D10010',address:'12 Fulton St', driver:'Jay Patel',      status:'New',        eta:'02:20 PM', date:'2026-02-24' },
+    { id:'D10011',address:'33 Water St',  driver:'Nina Patel',     status:'In Transit', eta:'02:30 PM', date:'2026-02-24' },
+    { id:'D10012',address:'66 Pearl St',  driver:'Aisha Brown',    status:'Delivered',  eta:'02:40 PM', date:'2026-02-24' },
+    { id:'D10013',address:'19 Broad St',  driver:'Jay Patel',      status:'New',        eta:'02:50 PM', date:'2026-02-23' },
+    { id:'D10014',address:'101 Nassau St',driver:'Sarah Jennings', status:'Cancelled',  eta:'03:00 PM', date:'2026-02-23' },
+    { id:'D10015',address:'200 Church St',driver:'Marcus Hill',    status:'New',        eta:'03:10 PM', date:'2026-02-23' },
+    { id:'D10016',address:'7 Rector St',  driver:'Jay Patel',      status:'Delivered',  eta:'03:20 PM', date:'2026-02-23' },
+    { id:'D10017',address:'45 Liberty St',driver:'Nina Patel',     status:'In Transit', eta:'03:30 PM', date:'2026-02-22' },
+    { id:'D10018',address:'3 World Trade',driver:'Aisha Brown',    status:'New',        eta:'03:40 PM', date:'2026-02-22' },
+    { id:'D10019',address:'250 Vesey St', driver:'Jay Patel',      status:'Delivered',  eta:'03:50 PM', date:'2026-02-22' },
+    { id:'D10020',address:'1 Battery Pk', driver:'Sarah Jennings', status:'New',        eta:'04:00 PM', date:'2026-02-22' },
+  ];
+
+  const ROWS_PER_PAGE = 10;
+  let currentPage = 1;
+  let filtered = [...allOrders];
+
+  const statusClass = {
+    'New':        'status-new',
+    'In Transit': 'status-in-transit',
+    'Delivered':  'status-delivered',
+    'Cancelled':  'status-cancelled',
+  };
+
+  function applyFilters() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const status = document.getElementById('filterStatus').value;
+    const driver = document.getElementById('filterDriver').value;
+    const date   = document.getElementById('filterDate').value;
+
+    filtered = allOrders.filter(o => {
+      const matchSearch = !search ||
+        o.id.toLowerCase().includes(search) ||
+        o.address.toLowerCase().includes(search) ||
+        o.driver.toLowerCase().includes(search) ||
+        o.status.toLowerCase().includes(search);
+      const matchStatus = !status || o.status === status;
+      const matchDriver = !driver || o.driver === driver;
+      const matchDate   = !date   || o.date === date;
+      return matchSearch && matchStatus && matchDriver && matchDate;
+    });
+
+    currentPage = 1;
+    renderChips();
+    renderTable();
+  }
+
+  function renderChips() {
+    const container = document.getElementById('chipContainer');
+    container.innerHTML = '';
+    const status = document.getElementById('filterStatus').value;
+    const driver = document.getElementById('filterDriver').value;
+    const date   = document.getElementById('filterDate').value;
+
+    if (status) addChip(container, `Status: ${status}`, () => { document.getElementById('filterStatus').value = ''; applyFilters(); });
+    if (driver) addChip(container, `Driver: ${driver}`, () => { document.getElementById('filterDriver').value = ''; applyFilters(); });
+    if (date)   addChip(container, `Date: ${date}`,     () => { document.getElementById('filterDate').value = '';   applyFilters(); });
+  }
+
+  function addChip(container, text, onRemove) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `${text}<button title="Remove">✕</button>`;
+    chip.querySelector('button').addEventListener('click', onRemove);
+    container.appendChild(chip);
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    const noResults = document.getElementById('noResults');
+    const total = filtered.length;
+    const start = (currentPage - 1) * ROWS_PER_PAGE;
+    const end   = Math.min(start + ROWS_PER_PAGE, total);
+    const page  = filtered.slice(start, end);
+
+    tbody.innerHTML = '';
+
+    if (total === 0) {
+      noResults.style.display = 'block';
+    } else {
+      noResults.style.display = 'none';
+      page.forEach(o => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="orderId">${o.id}</td>
+          <td>${o.address}</td>
+          <td>${o.driver}</td>
+          <td><span class="statusBadge ${statusClass[o.status]}">${o.status}</span></td>
+          <td>${o.eta}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Pagination info
+    document.getElementById('pageInfo').textContent =
+      total === 0 ? 'No results' : `Showing ${start + 1}–${end} of ${total} orders`;
+
+    renderPagination(total);
+  }
+
+  function renderPagination(total) {
+    const totalPages = Math.ceil(total / ROWS_PER_PAGE);
+    const container = document.getElementById('pageButtons');
+    container.innerHTML = '';
+
+    // Prev
+    const prev = document.createElement('button');
+    prev.className = 'pageBtn';
+    prev.textContent = '‹';
+    prev.disabled = currentPage === 1;
+    prev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+    container.appendChild(prev);
+
+    // Page numbers
+    for (let i = 1; i <= totalPages; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'pageBtn' + (i === currentPage ? ' active' : '');
+      btn.textContent = i;
+      btn.addEventListener('click', () => { currentPage = i; renderTable(); });
+      container.appendChild(btn);
+    }
+
+    // Next
+    const next = document.createElement('button');
+    next.className = 'pageBtn';
+    next.textContent = '›';
+    next.disabled = currentPage === totalPages;
+    next.addEventListener('click', () => { if (currentPage < totalPages) { currentPage++; renderTable(); } });
+    container.appendChild(next);
+  }
+
+  // ── Events ──
+  document.getElementById('searchInput').addEventListener('input', applyFilters);
+
+  document.getElementById('filterToggle').addEventListener('click', () => {
+    const panel = document.getElementById('filterPanel');
+    const btn   = document.getElementById('filterToggle');
+    panel.classList.toggle('open');
+    btn.classList.toggle('active');
+  });
+
+  document.getElementById('applyFilter').addEventListener('click', () => {
+    document.getElementById('filterPanel').classList.remove('open');
+    document.getElementById('filterToggle').classList.remove('active');
+    applyFilters();
+  });
+
+  document.getElementById('clearFilter').addEventListener('click', () => {
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterDriver').value = '';
+    document.getElementById('filterDate').value   = '';
+    document.getElementById('searchInput').value  = '';
+    applyFilters();
+  });
+
+  // ── Init ──
+  renderTable();
+</script>
+</body>
+</html>

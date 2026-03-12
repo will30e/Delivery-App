@@ -3,24 +3,11 @@ header("Content-Type: application/json");
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, PATCH, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
-header("X-Drivers-Version: patch-enabled-v1");
-
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
-    echo json_encode([
-        "success" => true,
-        "preflight" => "ok",
-        "version" => "patch-v2"
-    ]);
     exit;
 }
-
-/* $host = "localhost";
-$db = "cse442_2026_spring_team_e_db";
-$user = "root";
-$pass = ""; */
-
 
 $host = "localhost";
 $db   = "cse442_2026_spring_team_e_db";
@@ -31,11 +18,7 @@ $conn = new mysqli($host, $user, $pass, $db);
 
 if ($conn->connect_error) {
     http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "error" => "DB connection failed",
-        "details" => $conn->connect_error
-    ]);
+    echo json_encode(["success" => false, "error" => "DB connection failed"]);
     exit;
 }
 
@@ -67,11 +50,7 @@ if ($method === 'GET') {
              ORDER BY name ASC"
         );
         if (!$stmt) {
-            respond(500, [
-                "success" => false,
-                "error" => "Prepare failed",
-                "details" => $conn->error
-            ]);
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
         }
 
         $stmt->bind_param("s", $status);
@@ -82,11 +61,7 @@ if ($method === 'GET') {
              ORDER BY name ASC"
         );
         if (!$stmt) {
-            respond(500, [
-                "success" => false,
-                "error" => "Prepare failed",
-                "details" => $conn->error
-            ]);
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
         }
     }
 
@@ -108,25 +83,17 @@ if ($method === 'GET') {
 }
 
 if ($method === 'PATCH') {
-    $raw = file_get_contents("php://input");
-    $data = json_decode($raw, true);
+    $data = json_decode(file_get_contents("php://input"), true);
 
     if (!is_array($data)) {
-        respond(400, [
-            "success" => false,
-            "error" => "Invalid JSON body",
-            "raw" => $raw
-        ]);
+        respond(400, ["success" => false, "error" => "Invalid JSON body"]);
     }
 
     $driverId = $data["id"] ?? null;
     $action = trim($data["action"] ?? "");
 
     if (!$driverId || $action === "") {
-        respond(400, [
-            "success" => false,
-            "error" => "Missing required fields"
-        ]);
+        respond(400, ["success" => false, "error" => "Missing required fields"]);
     }
 
     $conn->begin_transaction();
@@ -138,7 +105,7 @@ if ($method === 'PATCH') {
              WHERE id = ?"
         );
         if (!$stmt) {
-            throw new Exception("Prepare failed (select driver): " . $conn->error);
+            throw new Exception("Prepare failed: " . $conn->error);
         }
 
         $stmt->bind_param("i", $driverId);
@@ -148,10 +115,7 @@ if ($method === 'PATCH') {
         if ($result->num_rows === 0) {
             $stmt->close();
             $conn->rollback();
-            respond(404, [
-                "success" => false,
-                "error" => "Driver not found"
-            ]);
+            respond(404, ["success" => false, "error" => "Driver not found"]);
         }
 
         $driver = $result->fetch_assoc();
@@ -169,11 +133,9 @@ if ($method === 'PATCH') {
                 ]);
             }
 
-            $update = $conn->prepare(
-                "UPDATE drivers SET status = 'offline' WHERE id = ?"
-            );
+            $update = $conn->prepare("UPDATE drivers SET status = 'offline' WHERE id = ?");
             if (!$update) {
-                throw new Exception("Prepare failed (set offline): " . $conn->error);
+                throw new Exception("Prepare failed: " . $conn->error);
             }
 
             $update->bind_param("i", $driverId);
@@ -181,10 +143,7 @@ if ($method === 'PATCH') {
             $update->close();
 
             $conn->commit();
-            respond(200, [
-                "success" => true,
-                "message" => "Driver set to offline"
-            ]);
+            respond(200, ["success" => true, "message" => "Driver set to offline"]);
         }
 
         if ($action === "set_available") {
@@ -196,7 +155,7 @@ if ($method === 'PATCH') {
                        AND status <> 'DELIVERED'"
                 );
                 if (!$check) {
-                    throw new Exception("Prepare failed (check active orders): " . $conn->error);
+                    throw new Exception("Prepare failed: " . $conn->error);
                 }
 
                 $check->bind_param("s", $driverName);
@@ -215,11 +174,9 @@ if ($method === 'PATCH') {
                 }
             }
 
-            $update = $conn->prepare(
-                "UPDATE drivers SET status = 'available' WHERE id = ?"
-            );
+            $update = $conn->prepare("UPDATE drivers SET status = 'available' WHERE id = ?");
             if (!$update) {
-                throw new Exception("Prepare failed (set available): " . $conn->error);
+                throw new Exception("Prepare failed: " . $conn->error);
             }
 
             $update->bind_param("i", $driverId);
@@ -227,31 +184,18 @@ if ($method === 'PATCH') {
             $update->close();
 
             $conn->commit();
-            respond(200, [
-                "success" => true,
-                "message" => "Driver set to available"
-            ]);
+            respond(200, ["success" => true, "message" => "Driver set to available"]);
         }
 
         $conn->rollback();
-        respond(400, [
-            "success" => false,
-            "error" => "Invalid action"
-        ]);
+        respond(400, ["success" => false, "error" => "Invalid action"]);
     } catch (Exception $e) {
         $conn->rollback();
-        respond(500, [
-            "success" => false,
-            "error" => "Failed to update driver status",
-            "details" => $e->getMessage()
-        ]);
+        respond(500, ["success" => false, "error" => "Failed to update driver status"]);
     }
 }
 
 $conn->close();
 
-respond(405, [
-    "success" => false,
-    "error" => "Method not allowed"
-]);
+respond(405, ["success" => false, "error" => "Method not allowed"]);
 ?>

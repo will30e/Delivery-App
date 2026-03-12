@@ -9,50 +9,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-/* $host = "localhost";
-$db = "cse442_2026_spring_team_e_db";
-$user = "root";
-$pass = ""; */
-
 $host = "localhost";
-$db = "cse442_2026_spring_team_e_db";
+$db   = "cse442_2026_spring_team_e_db";
 $user = "sliu224";
 $pass = "50573862";
-
 
 $conn = new mysqli($host, $user, $pass, $db);
 
 if ($conn->connect_error) {
     http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "error" => "Database connection failed"
-    ]);
+    echo json_encode(["success" => false, "error" => "DB connection failed"]);
     exit;
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
 
-$email = $data["email"] ?? "";
-$password = $data["password"] ?? "";
+$email = trim($data["email"] ?? "");
+$password = (string) ($data["password"] ?? "");
 
 if ($email === "" || $password === "") {
     http_response_code(400);
-    echo json_encode([
-        "success" => false,
-        "error" => "Missing email or password"
-    ]);
+    echo json_encode(["success" => false, "error" => "Missing email or password"]);
     exit;
 }
 
-$stmt = $conn->prepare("SELECT id, email, password_hash FROM users WHERE email = ?");
+$stmt = $conn->prepare("SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1");
 if (!$stmt) {
     http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "error" => "Prepare failed",
-        "details" => $conn->error
-    ]);
+    echo json_encode(["success" => false, "error" => "Something went wrong"]);
     exit;
 }
 
@@ -62,22 +46,15 @@ $result = $stmt->get_result();
 
 if ($result->num_rows !== 1) {
     http_response_code(401);
-    echo json_encode([
-        "success" => false,
-        "error" => "Invalid email or password"
-    ]);
+    echo json_encode(["success" => false, "error" => "Invalid email or password"]);
+    $stmt->close();
+    $conn->close();
     exit;
 }
 
 $row = $result->fetch_assoc();
-$stored = $row["password_hash"];
 
-// 开发阶段兼容：支持哈希密码，也支持旧的明文密码
-$isValid =
-    password_verify($password, $stored) ||
-    $password === $stored;
-
-if ($isValid) {
+if (password_verify($password, $row["password_hash"])) {
     echo json_encode([
         "success" => true,
         "user" => [
@@ -87,10 +64,7 @@ if ($isValid) {
     ]);
 } else {
     http_response_code(401);
-    echo json_encode([
-        "success" => false,
-        "error" => "Invalid email or password"
-    ]);
+    echo json_encode(["success" => false, "error" => "Invalid email or password"]);
 }
 
 $stmt->close();

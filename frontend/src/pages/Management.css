@@ -225,7 +225,6 @@
   border-color: #d1d5db;
 }
 
-/* 兼容旧类名 */
 .mgmt-badge--unavailable {
   background: #ffedd5;
   color: #c2410c;

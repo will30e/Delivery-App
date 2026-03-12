@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
@@ -13,8 +12,6 @@ function normalizeDriverStatus(status) {
   if (value === 'available') return 'available';
   if (value === 'busy') return 'busy';
   if (value === 'offline') return 'offline';
-
-  // 兼容旧数据
   if (value === 'unavailable') return 'offline';
 
   return value || 'offline';
@@ -57,6 +54,7 @@ function getInitial(name) {
 export default function Management() {
   const { user } = useAuth();
   const scrollerRef = useRef(null);
+  const modalRef = useRef(null);
 
   const [drivers, setDrivers] = useState([]);
   const [driversLoading, setDriversLoading] = useState(true);
@@ -608,6 +606,7 @@ export default function Management() {
         >
           <div
             className="mgmt-modal"
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-label="Select a driver"
