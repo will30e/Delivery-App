@@ -34,9 +34,27 @@ $method = $_SERVER['REQUEST_METHOD'];
    GET: Poll driver locations + active orders
    ========================= */
 if ($method === 'GET') {
+    $email = $_GET["email"] ?? null;
+    $managerId = null;
+
+    if ($email) {
+        $userStmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
+        if (!$userStmt) {
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
+        }
+        $userStmt->bind_param("s", $email);
+        $userStmt->execute();
+        $userResult = $userStmt->get_result();
+        if ($userResult->num_rows === 1) {
+            $managerId = (int)$userResult->fetch_assoc()["id"];
+        }
+        $userStmt->close();
+    }
+
     $stmt = $conn->prepare(
         "SELECT d.id, d.name, d.status, d.phone, d.lat, d.lng, d.location_updated_at,
-                o.order_id, o.address AS dest_address, o.dest_lat, o.dest_lng, o.status AS order_status
+                o.order_id, o.address AS dest_address, o.dest_lat, o.dest_lng,
+                o.status AS order_status, o.user_id AS order_owner_id
          FROM drivers d
          LEFT JOIN orders o ON o.driver = d.name AND o.status NOT IN ('DELIVERED', 'Delivered', 'Cancelled')
          WHERE d.status != 'offline'
@@ -54,6 +72,8 @@ if ($method === 'GET') {
 
     while ($row = $result->fetch_assoc()) {
         $driverId = (int)$row["id"];
+        $orderOwnerId = $row["order_owner_id"] !== null ? (int)$row["order_owner_id"] : null;
+        $isMine = $managerId !== null && $orderOwnerId === $managerId;
 
         if (!isset($driversMap[$driverId])) {
             $driversMap[$driverId] = [
@@ -64,18 +84,24 @@ if ($method === 'GET') {
                 "lat"                 => $row["lat"] !== null ? (float)$row["lat"] : null,
                 "lng"                 => $row["lng"] !== null ? (float)$row["lng"] : null,
                 "location_updated_at" => $row["location_updated_at"],
+                "mine"                => false,
                 "active_order"        => null
             ];
         }
 
         if ($row["order_id"] !== null) {
-            $driversMap[$driverId]["active_order"] = [
-                "order_id"     => $row["order_id"],
-                "address"      => $row["dest_address"],
-                "dest_lat"     => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
-                "dest_lng"     => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null,
-                "order_status" => $row["order_status"]
-            ];
+            $driversMap[$driverId]["mine"] = $isMine;
+
+            // Only expose order details if it belongs to this manager
+            if ($isMine) {
+                $driversMap[$driverId]["active_order"] = [
+                    "order_id"     => $row["order_id"],
+                    "address"      => $row["dest_address"],
+                    "dest_lat"     => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
+                    "dest_lng"     => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null,
+                    "order_status" => $row["order_status"]
+                ];
+            }
         }
     }
 
