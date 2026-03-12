@@ -9,17 +9,10 @@
 .dash-main {
   padding: 22px 28px;
   min-width: 0;
+  overflow-x: hidden;
 }
 
-/* ===== Top Bar ===== */
-.dash-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 4px;
-}
-
+/* ===== Search (passed into DashTopBar) ===== */
 .dash-topbar__search-wrap {
   flex: 1;
   max-width: 720px;
@@ -42,61 +35,6 @@
 
 .dash-topbar__search:focus {
   border-color: var(--color-gray-400);
-}
-
-.dash-topbar__profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-}
-
-.dash-topbar__brand {
-  font-weight: 800;
-  font-size: 0.9rem;
-  color: var(--color-gray-900);
-}
-
-.dash-topbar__avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ddd, #bbb);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--color-white);
-  cursor: pointer;
-  user-select: none;
-}
-
-/* ===== Profile Dropdown ===== */
-.dash-topbar__menu {
-  position: absolute;
-  top: 44px;
-  right: 0;
-  background: var(--color-white);
-  border: 1px solid var(--color-gray-200);
-  border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.1);
-  padding: 8px;
-  z-index: 1000;
-  min-width: 160px;
-}
-
-.dash-topbar__menu-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 0.875rem;
-  color: var(--color-gray-900);
-}
-
-.dash-topbar__menu-item:hover {
-  background: var(--color-gray-50);
 }
 
 /* ===== Summary Cards ===== */
@@ -275,15 +213,5 @@
     width: 100%;
     font-size: 16px;
     padding: 12px 18px;
-  }
-
-  .dash-topbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .dash-topbar__profile {
-    justify-content: flex-end;
   }
 }

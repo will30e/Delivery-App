@@ -10,72 +10,7 @@
   flex: 1;
   padding: 18px 22px 26px;
   min-width: 0;
-}
-
-/* ===== Top Bar ===== */
-.mgmt-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.mgmt-topbar__profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-}
-
-.mgmt-topbar__brand {
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--color-gray-900);
-}
-
-.mgmt-topbar__avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: #d1d5db;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-}
-
-.mgmt-topbar__chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--color-gray-500);
-}
-
-.mgmt-topbar__menu {
-  position: absolute;
-  top: 44px;
-  right: 0;
-  background: #fff;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  min-width: 150px;
-  z-index: 100;
-  overflow: hidden;
-}
-
-.mgmt-topbar__menu-item {
-  padding: 10px 16px;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.mgmt-topbar__menu-item:hover {
-  background: var(--color-gray-50);
+  overflow-x: hidden;
 }
 
 /* ===== Stat Cards ===== */
@@ -111,6 +46,7 @@
   grid-template-columns: 380px 1fr;
   gap: 14px;
   align-items: stretch;
+  min-width: 0;
 }
 
 .mgmt-panel {
@@ -122,6 +58,8 @@
   height: 560px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .mgmt-panel__header {
@@ -182,7 +120,7 @@
   box-shadow: 0 14px 40px rgba(17, 24, 39, 0.08);
   padding: 16px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 100px;
@@ -191,8 +129,9 @@
 .mgmt-courier__left {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
+  flex: 1;
 }
 
 .mgmt-courier__photo {
@@ -202,6 +141,12 @@
   background: #e5e7eb;
   overflow: hidden;
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #374151;
+  font-weight: 800;
+  font-size: 18px;
 }
 
 .mgmt-courier__photo img {
@@ -212,31 +157,54 @@
 
 .mgmt-courier__info {
   min-width: 0;
+  flex: 1;
 }
 
 .mgmt-courier__name-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   min-width: 0;
+  width: 100%;
+  flex-wrap: nowrap;
 }
 
 .mgmt-courier__name {
   font-weight: 900;
   font-size: 18px;
+  min-width: 0;
+  flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
 }
 
+.mgmt-courier__addr {
+  color: #6b7280;
+  font-size: 13px;
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Status Badge ===== */
 .mgmt-badge {
-  font-size: 11px;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
+  font-size: 12px;
   font-weight: 800;
   border: 1px solid transparent;
   white-space: nowrap;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .mgmt-badge--available {
@@ -245,16 +213,23 @@
   border-color: #bbf7d0;
 }
 
-.mgmt-badge--unavailable {
+.mgmt-badge--busy {
   background: #ffedd5;
-  color: #9a3412;
+  color: #c2410c;
   border-color: #fed7aa;
 }
 
-.mgmt-courier__addr {
-  color: #6b7280;
-  font-size: 13px;
-  margin-top: 2px;
+.mgmt-badge--offline {
+  background: #e5e7eb;
+  color: #4b5563;
+  border-color: #d1d5db;
+}
+
+/* 兼容旧类名 */
+.mgmt-badge--unavailable {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
 }
 
 .mgmt-x-btn {
@@ -267,10 +242,19 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  font-size: 16px;
+  color: #374151;
+  transition: background 0.15s ease, transform 0.15s ease;
+  align-self: center;
 }
 
 .mgmt-x-btn:hover {
   background: #f3f4f6;
+  transform: translateY(-1px);
+}
+
+.mgmt-x-btn:active {
+  transform: translateY(0);
 }
 
 /* ===== Deliveries Scroller (horizontal scroll) ===== */
@@ -328,7 +312,7 @@
   margin-top: -6px;
 }
 
-/* ===== Route (pick-up / drop-off) ===== */
+/* ===== Route ===== */
 .mgmt-route {
   display: grid;
   grid-template-columns: 46px 1fr;
@@ -367,7 +351,7 @@
   margin: 2px 0 0;
 }
 
-/* ===== Delivery Meta (items + ETA) ===== */
+/* ===== Delivery Meta ===== */
 .mgmt-del__meta {
   display: flex;
   align-items: center;
@@ -399,6 +383,210 @@
   font-size: 20px;
 }
 
+/* ===== Assign Button ===== */
+.mgmt-assign-btn {
+  padding: 8px 14px;
+  border: 1px solid #0b66ff;
+  border-radius: 10px;
+  background: #0b66ff;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.mgmt-assign-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.mgmt-assign-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ===== Modal Overlay ===== */
+.mgmt-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 16px;
+}
+
+.mgmt-modal {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  width: 100%;
+  max-width: 420px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mgmt-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.mgmt-modal__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mgmt-modal__close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-size: 16px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.mgmt-modal__close:hover {
+  background: #f3f4f6;
+}
+
+.mgmt-modal__body {
+  overflow-y: auto;
+  padding: 12px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.mgmt-modal__status {
+  text-align: center;
+  padding: 32px 16px;
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mgmt-modal__driver {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+  width: 100%;
+}
+
+.mgmt-modal__driver:hover {
+  background: #f0f7ff;
+  border-color: #93c5fd;
+}
+
+.mgmt-modal__driver.is-selected {
+  background: #eff6ff;
+  border-color: #60a5fa;
+}
+
+.mgmt-modal__driver-photo {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.mgmt-modal__driver-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.mgmt-modal__driver-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.mgmt-modal__driver-addr {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.mgmt-modal__error {
+  margin: 0 20px 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: #ffe2e2;
+  border: 1px solid #ffc9c9;
+  border-radius: 12px;
+  color: #8b1e1e;
+}
+
+.mgmt-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.mgmt-modal__cancel-btn,
+.mgmt-modal__confirm-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 96px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.mgmt-modal__cancel-btn {
+  background: #eef1f5;
+  color: #1f2937;
+}
+
+.mgmt-modal__confirm-btn {
+  background: #2563eb;
+  color: #fff;
+}
+
+.mgmt-modal__cancel-btn:hover,
+.mgmt-modal__confirm-btn:hover {
+  transform: translateY(-1px);
+}
+
+.mgmt-modal__cancel-btn:disabled,
+.mgmt-modal__confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 1060px) {
   .mgmt-stats {
@@ -420,10 +608,141 @@
 
 @media (max-width: 740px) {
   .mgmt-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .mgmt-stat {
+    padding: 10px 12px;
+    min-height: 56px;
+    border-radius: 12px;
+  }
+
+  .mgmt-stat__value {
+    font-size: 16px;
   }
 
   .mgmt-main {
-    padding: 14px 12px 20px;
+    padding: 10px 10px 20px;
+  }
+
+  .mgmt-panel {
+    height: auto;
+    max-height: 420px;
+  }
+
+  .mgmt-courier-card {
+    padding: 12px;
+    min-height: 80px;
+    border-radius: 18px;
+  }
+
+  .mgmt-courier__name {
+    font-size: 15px;
+  }
+
+  .mgmt-courier__photo {
+    width: 38px;
+    height: 38px;
+    font-size: 14px;
+  }
+
+  .mgmt-badge {
+    min-width: 64px;
+    height: 22px;
+    font-size: 11px;
+    padding: 0 8px;
+  }
+
+  .mgmt-delivery-card {
+    min-width: 220px;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+  }
+
+  .mgmt-del__id {
+    font-size: 16px;
+  }
+
+  .mgmt-del__courier {
+    font-size: 13px;
+  }
+
+  .mgmt-assign-btn {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+
+  .mgmt-route__pin {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .mgmt-route {
+    grid-template-columns: 40px 1fr;
+    gap: 8px;
+    padding: 8px 0 4px;
+  }
+
+  .mgmt-route__addr {
+    font-size: 13px;
+  }
+
+  .mgmt-meta-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .mgmt-meta-val {
+    font-size: 15px;
+  }
+
+  .mgmt-del__meta {
+    gap: 6px;
+  }
+
+  .mgmt-modal-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .mgmt-modal {
+    max-width: 100%;
+    max-height: 80vh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .mgmt-modal__title {
+    font-size: 14px;
+  }
+
+  .mgmt-modal__driver {
+    padding: 14px;
+    min-height: 44px;
+  }
+
+  .mgmt-modal__driver-photo {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .mgmt-modal__footer {
+    padding: 14px 16px 18px;
+  }
+
+  .mgmt-modal__cancel-btn,
+  .mgmt-modal__confirm-btn {
+    min-width: 88px;
+    padding: 10px 14px;
+  }
+
+  .mgmt-x-btn {
+    width: 38px;
+    height: 38px;
   }
 }

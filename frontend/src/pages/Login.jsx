@@ -4,13 +4,14 @@ import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import './AuthForms.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
@@ -32,7 +33,8 @@ export default function Login() {
 
       if (data.success) {
         login(form.email);
-        navigate('/dashboard', { replace: true });
+        setSuccess('Sign-in successful! Redirecting…');
+        setTimeout(() => navigate('/dashboard', { replace: true }), 1000);
       } else {
         setError('Invalid email or password.');
       }
@@ -52,6 +54,7 @@ export default function Login() {
         </p>
 
         {error && <p className="auth-form__error">{error}</p>}
+        {success && <p className="auth-form__success">{success}</p>}
 
         <form onSubmit={handleSubmit} className="auth-form__form">
           <input

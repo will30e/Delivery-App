@@ -1,66 +1,278 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
+import DashTopBar from '../components/DashTopBar';
 import './Management.css';
 
-const INITIAL_COURIERS = [
-  { id: 1, name: 'Sam Kelly', address: '123 New York', status: 'unavailable', photo: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=60' },
-  { id: 2, name: 'Sean Paul', address: '123 New York', status: 'available', photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=60' },
-  { id: 'label', type: 'label', text: 'Near-by couriers' },
-  { id: 3, name: 'Bob Ross', address: 'Kings Park', status: 'available' },
-  { id: 4, name: 'Maya Cruz', address: 'Midtown', status: 'available' },
-  { id: 5, name: 'David Lin', address: 'Queens Blvd', status: 'unavailable' },
-  { id: 6, name: 'Aisha Brown', address: 'SoHo', status: 'available' },
-  { id: 7, name: 'Carlos Vega', address: 'Downtown', status: 'available' },
-  { id: 8, name: 'Jin Park', address: 'Brooklyn', status: 'unavailable' },
-  { id: 9, name: 'Leah Stone', address: 'Chelsea', status: 'available' },
-  { id: 10, name: 'Omar Ali', address: 'Harlem', status: 'available' },
-  { id: 11, name: 'Nina Patel', address: 'Astoria', status: 'unavailable' },
-  { id: 12, name: 'Theo Grant', address: 'LIC', status: 'available' },
-  { id: 13, name: 'Zara Khan', address: 'Tribeca', status: 'available' },
-  { id: 14, name: 'Eli Johnson', address: 'Bronx', status: 'unavailable' },
-  { id: 15, name: 'Fatima Noor', address: 'Upper East', status: 'available' },
-  { id: 16, name: 'Ben Carter', address: 'Upper West', status: 'available' },
-];
+const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
-const DELIVERIES = [
-  { id: '#DEL-1024', courier: 'Sarah Jennings', pickUp: '123 Main St. Downtown', dropOff: '67 Rice Lane, Kings park', items: 4, eta: '20mins' },
-  { id: '#DEL-1025', courier: 'Marcus Hill', pickUp: '88 Market St. Uptown', dropOff: '12 Ocean Ave, Bayview', items: 2, eta: '14mins' },
-  { id: '#DEL-1026', courier: 'Nina Patel', pickUp: '5 Union Sq, Center', dropOff: '221 Pine Rd, West End', items: 6, eta: '28mins' },
-  { id: '#DEL-1027', courier: 'Aisha Brown', pickUp: '44 River Rd, East', dropOff: '9 Lake Dr, Northside', items: 3, eta: '19mins' },
-  { id: '#DEL-1028', courier: 'Carlos Vega', pickUp: '300 5th Ave, Midtown', dropOff: '17 Pearl St, Harbor', items: 5, eta: '31mins' },
-  { id: '#DEL-1029', courier: 'Theo Grant', pickUp: '19 Broadway, South', dropOff: '66 Hill St, Ridge', items: 1, eta: '10mins' },
-  { id: '#DEL-1030', courier: 'Zara Khan', pickUp: '72 Cedar St, West', dropOff: '4 Maple Ave, Old Town', items: 7, eta: '36mins' },
-];
+function normalizeDriverStatus(status) {
+  const value = String(status || '').trim().toLowerCase();
 
-const STATS = [
-  { label: 'Avg.Time of Delivery:', value: '22 mins' },
-  { label: 'Pending deliveries:', value: '14' },
-  { label: 'Available Couriers:', value: '6' },
-  { label: 'Assigned Orders:', value: '31' },
-];
+  if (value === 'available') return 'available';
+  if (value === 'busy') return 'busy';
+  if (value === 'offline') return 'offline';
+
+  // 兼容旧数据
+  if (value === 'unavailable') return 'offline';
+
+  return value || 'offline';
+}
+
+function prettyDriverStatus(status) {
+  const value = normalizeDriverStatus(status);
+
+  switch (value) {
+    case 'available':
+      return 'Available';
+    case 'busy':
+      return 'Busy';
+    case 'offline':
+      return 'Offline';
+    default:
+      return value || 'Unknown';
+  }
+}
+
+function prettyOrderStatus(status) {
+  switch (String(status || '').toUpperCase()) {
+    case 'NEW':
+      return 'NEW';
+    case 'IN_QUEUE':
+      return 'IN_QUEUE';
+    case 'IN_TRANSIT':
+      return 'IN_TRANSIT';
+    case 'DELIVERED':
+      return 'DELIVERED';
+    default:
+      return status || '';
+  }
+}
+
+function getInitial(name) {
+  return String(name || '?').trim().charAt(0).toUpperCase() || '?';
+}
 
 export default function Management() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const menuRef = useRef(null);
+  const { user } = useAuth();
   const scrollerRef = useRef(null);
 
-  const [couriers, setCouriers] = useState(INITIAL_COURIERS);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [drivers, setDrivers] = useState([]);
+  const [driversLoading, setDriversLoading] = useState(true);
+  const [driversError, setDriversError] = useState('');
 
-  useEffect(() => {
-    const handleClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
+  const [deliveries, setDeliveries] = useState([]);
+  const [deliveriesLoading, setDeliveriesLoading] = useState(true);
+
+  const [assigningDeliveryId, setAssigningDeliveryId] = useState(null);
+  const [availableDrivers, setAvailableDrivers] = useState([]);
+  const [availableDriversLoading, setAvailableDriversLoading] = useState(false);
+  const [assignError, setAssignError] = useState('');
+
+  const [driverActionModal, setDriverActionModal] = useState(null);
+  const [driverActionLoading, setDriverActionLoading] = useState(false);
+  const [driverActionError, setDriverActionError] = useState('');
+
+  const closeAssignModal = useCallback(() => {
+    setAssigningDeliveryId(null);
+    setAvailableDrivers([]);
+    setAssignError('');
   }, []);
 
-  // Convert vertical wheel to horizontal scroll on deliveries panel
+  const closeDriverActionModal = useCallback(() => {
+    setDriverActionModal(null);
+    setDriverActionError('');
+    setDriverActionLoading(false);
+  }, []);
+
+  const fetchDrivers = useCallback(async () => {
+    try {
+      setDriversLoading(true);
+      setDriversError('');
+
+      const res = await fetch(`${API_BASE}/api/drivers.php`, {
+        cache: 'no-store',
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+
+      if (!data.success || !Array.isArray(data.drivers)) {
+        throw new Error(data.error || 'Invalid drivers response');
+      }
+
+      setDrivers(
+        data.drivers.map((driver) => ({
+          id: driver.id,
+          name: driver.name || 'Unnamed Driver',
+          status: normalizeDriverStatus(driver.status),
+          phone: driver.phone || '',
+          address: driver.address || 'Unknown address',
+          photo: driver.photo || '',
+        }))
+      );
+    } catch (err) {
+      console.error('Failed to load drivers:', err);
+      setDriversError('Failed to load drivers.');
+    } finally {
+      setDriversLoading(false);
+    }
+  }, []);
+
+  const fetchDeliveries = useCallback(async () => {
+    if (!user?.email) {
+      setDeliveries([]);
+      setDeliveriesLoading(false);
+      return;
+    }
+
+    try {
+      setDeliveriesLoading(true);
+
+      const res = await fetch(
+        `${API_BASE}/api/orders.php?email=${encodeURIComponent(user.email)}`,
+        { cache: 'no-store' }
+      );
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+
+      if (data.success && Array.isArray(data.orders)) {
+        setDeliveries(
+          data.orders.map((o) => ({
+            id: o.order_id,
+            courier: o.driver || 'Unassigned',
+            pickUp: o.address || '',
+            status: o.status || '',
+            eta: o.eta || '',
+          }))
+        );
+      } else {
+        setDeliveries([]);
+      }
+    } catch (err) {
+      console.error('Failed to load orders:', err);
+      setDeliveries([]);
+    } finally {
+      setDeliveriesLoading(false);
+    }
+  }, [user?.email]);
+
+  const openDriverActionModal = useCallback((driver) => {
+    const status = normalizeDriverStatus(driver.status);
+
+    if (status === 'available') {
+      setDriverActionError('');
+      setDriverActionModal({
+        driver,
+        action: 'set_offline',
+        title: 'Set driver offline?',
+        message: `Do you want to set ${driver.name} to offline?`,
+        confirmText: 'Confirm',
+      });
+      return;
+    }
+
+    if (status === 'offline') {
+      setDriverActionError('');
+      setDriverActionModal({
+        driver,
+        action: 'set_available',
+        title: 'Set driver available?',
+        message: `Do you want to set ${driver.name} to available?`,
+        confirmText: 'Confirm',
+      });
+      return;
+    }
+
+    if (status === 'busy') {
+      setDriverActionError('');
+      setDriverActionModal({
+        driver,
+        action: 'set_available',
+        title: 'Cancel this driver assignment?',
+        message:
+          `Do you want to release ${driver.name} and set them to available? ` +
+          `This will only succeed if the driver has no other active orders.`,
+        confirmText: 'Confirm',
+      });
+    }
+  }, []);
+
+  const handleConfirmDriverAction = useCallback(async () => {
+    if (!driverActionModal?.driver?.id || !driverActionModal?.action) return;
+
+    try {
+      setDriverActionLoading(true);
+      setDriverActionError('');
+
+      const res = await fetch(`${API_BASE}/api/drivers.php`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: driverActionModal.driver.id,
+          action: driverActionModal.action,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update driver status');
+      }
+
+      await Promise.all([fetchDrivers(), fetchDeliveries()]);
+      closeDriverActionModal();
+    } catch (err) {
+      setDriverActionError(err.message || 'Failed to update driver status');
+    } finally {
+      setDriverActionLoading(false);
+    }
+  }, [driverActionModal, fetchDrivers, fetchDeliveries, closeDriverActionModal]);
+
+  const handleAssignDriver = useCallback(
+    async (driverName) => {
+      if (!assigningDeliveryId) return;
+
+      try {
+        setAssignError('');
+
+        const res = await fetch(`${API_BASE}/api/orders.php`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_id: assigningDeliveryId,
+            driver: driverName,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to assign driver.');
+        }
+
+        await Promise.all([fetchDrivers(), fetchDeliveries()]);
+        closeAssignModal();
+      } catch (err) {
+        console.error('Assign driver failed:', err);
+        setAssignError(err.message || 'Network error. Please try again.');
+      }
+    },
+    [assigningDeliveryId, fetchDrivers, fetchDeliveries, closeAssignModal]
+  );
+
+  useEffect(() => {
+    fetchDrivers();
+  }, [fetchDrivers]);
+
+  useEffect(() => {
+    fetchDeliveries();
+  }, [fetchDeliveries]);
+
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -77,54 +289,135 @@ export default function Management() {
     return () => el.removeEventListener('wheel', handler);
   }, []);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/', { replace: true });
-  };
+  useEffect(() => {
+    if (!assigningDeliveryId) return;
 
-  const removeCourier = (id) => {
-    setCouriers((prev) => prev.filter((c) => c.id !== id));
-  };
+    const controller = new AbortController();
+
+    const loadAvailableDrivers = async () => {
+      try {
+        setAvailableDriversLoading(true);
+        setAssignError('');
+
+        const res = await fetch(
+          `${API_BASE}/api/drivers.php?status=available`,
+          { signal: controller.signal, cache: 'no-store' }
+        );
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+
+        if (!data.success || !Array.isArray(data.drivers)) {
+          throw new Error(data.error || 'Failed to load available drivers');
+        }
+
+        setAvailableDrivers(
+          data.drivers.map((driver) => ({
+            id: driver.id,
+            name: driver.name || 'Unnamed Driver',
+            status: normalizeDriverStatus(driver.status),
+            phone: driver.phone || '',
+            address: driver.address || 'Unknown address',
+            photo: driver.photo || '',
+          }))
+        );
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('Failed to load available drivers:', err);
+          setAssignError('Failed to load available drivers.');
+        }
+      } finally {
+        setAvailableDriversLoading(false);
+      }
+    };
+
+    loadAvailableDrivers();
+    return () => controller.abort();
+  }, [assigningDeliveryId]);
+
+  useEffect(() => {
+    if (!assigningDeliveryId && !driverActionModal) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (driverActionModal) closeDriverActionModal();
+        if (assigningDeliveryId) closeAssignModal();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [
+    assigningDeliveryId,
+    driverActionModal,
+    closeAssignModal,
+    closeDriverActionModal,
+  ]);
+
+  useEffect(() => {
+    if (assigningDeliveryId || driverActionModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [assigningDeliveryId, driverActionModal]);
+
+  const visibleDrivers = useMemo(() => drivers, [drivers]);
+
+  const pastMessengers = useMemo(
+    () =>
+      visibleDrivers.filter((d) => {
+        const status = normalizeDriverStatus(d.status);
+        return status === 'busy' || status === 'offline';
+      }),
+    [visibleDrivers]
+  );
+
+  const nearbyMessengers = useMemo(
+    () =>
+      visibleDrivers.filter(
+        (d) => normalizeDriverStatus(d.status) === 'available'
+      ),
+    [visibleDrivers]
+  );
+
+  const pendingDeliveries = useMemo(
+    () =>
+      deliveries.filter(
+        (d) => String(d.status || '').toUpperCase() !== 'DELIVERED'
+      ),
+    [deliveries]
+  );
+
+  const stats = useMemo(
+    () => [
+      { label: 'Avg.Time of Delivery:', value: '22 mins' },
+      { label: 'Pending deliveries:', value: pendingDeliveries.length },
+      { label: 'Available Couriers:', value: nearbyMessengers.length },
+      {
+        label: 'Assigned Orders:',
+        value: deliveries.filter(
+          (d) => d.courier && d.courier !== 'Unassigned'
+        ).length,
+      },
+    ],
+    [pendingDeliveries.length, nearbyMessengers.length, deliveries]
+  );
 
   return (
     <div className="mgmt-layout">
       <Sidebar />
 
       <main className="mgmt-main">
-        {/* Top bar */}
-        <div className="mgmt-topbar">
-          <div className="mgmt-topbar__profile" ref={menuRef}>
-            <span className="mgmt-topbar__brand">Shallow Seek</span>
-            <div
-              className="mgmt-topbar__avatar"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuOpen(!menuOpen); } }}
-              tabIndex={0}
-              role="button"
-              aria-label="Open profile menu"
-            >
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
-            </div>
-            <svg className="mgmt-topbar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
+        <DashTopBar />
 
-            {menuOpen && (
-              <div className="mgmt-topbar__menu" role="menu">
-                <div className="mgmt-topbar__menu-item" role="menuitem" onClick={() => { setMenuOpen(false); navigate('/login'); }}>
-                  Change ID
-                </div>
-                <div className="mgmt-topbar__menu-item" role="menuitem" onClick={() => { setMenuOpen(false); handleLogout(); }}>
-                  Logout
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Stat cards */}
         <section className="mgmt-stats" aria-label="Summary statistics">
-          {STATS.map((s) => (
+          {stats.map((s) => (
             <div className="mgmt-stat" key={s.label}>
               <div className="mgmt-stat__label">{s.label}</div>
               <div className="mgmt-stat__value">{s.value}</div>
@@ -132,49 +425,120 @@ export default function Management() {
           ))}
         </section>
 
-        {/* Two-panel grid */}
         <section className="mgmt-grid">
-          {/* Couriers — vertical scroll */}
           <div className="mgmt-panel">
             <div className="mgmt-panel__header">
-              <div className="mgmt-panel__title">Previous Couriers</div>
+              <div className="mgmt-panel__title">Courier Availability</div>
               <div className="mgmt-panel__hint">Scroll &uarr;</div>
             </div>
 
             <div className="mgmt-couriers-list">
-              {couriers.map((c) =>
-                c.type === 'label' ? (
-                  <div className="mgmt-couriers-label" key={c.id}>{c.text}</div>
-                ) : (
-                  <div className="mgmt-courier-card" key={c.id}>
-                    <div className="mgmt-courier__left">
-                      <div className="mgmt-courier__photo">
-                        {c.photo && <img alt="" src={c.photo} />}
-                      </div>
-                      <div className="mgmt-courier__info">
-                        <div className="mgmt-courier__name-row">
-                          <div className="mgmt-courier__name">{c.name}</div>
-                          <span className={`mgmt-badge mgmt-badge--${c.status}`}>
-                            {c.status === 'available' ? 'Available' : 'Unavailable'}
-                          </span>
-                        </div>
-                        <div className="mgmt-courier__addr">{c.address}</div>
-                      </div>
+              {driversLoading ? (
+                <div className="mgmt-modal__status">Loading drivers…</div>
+              ) : driversError ? (
+                <div className="mgmt-modal__error">{driversError}</div>
+              ) : (
+                <>
+                  <div className="mgmt-couriers-label">Past messengers</div>
+
+                  {pastMessengers.length === 0 ? (
+                    <div className="mgmt-modal__status">
+                      No past messengers.
                     </div>
-                    <button
-                      className="mgmt-x-btn"
-                      aria-label={`Remove ${c.name}`}
-                      onClick={() => removeCourier(c.id)}
-                    >
-                      &#x2715;
-                    </button>
-                  </div>
-                )
+                  ) : (
+                    pastMessengers.map((driver) => (
+                      <div className="mgmt-courier-card" key={driver.id}>
+                        <div className="mgmt-courier__left">
+                          <div className="mgmt-courier__photo">
+                            {driver.photo ? (
+                              <img src={driver.photo} alt={driver.name} />
+                            ) : (
+                              <span>{getInitial(driver.name)}</span>
+                            )}
+                          </div>
+
+                          <div className="mgmt-courier__info">
+                            <div className="mgmt-courier__name-row">
+                              <div className="mgmt-courier__name">
+                                {driver.name}
+                              </div>
+                              <span
+                                className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
+                                  driver.status
+                                )}`}
+                              >
+                                {prettyDriverStatus(driver.status)}
+                              </span>
+                            </div>
+                            <div className="mgmt-courier__addr">
+                              {driver.address}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          className="mgmt-x-btn"
+                          aria-label={`Update ${driver.name}`}
+                          onClick={() => openDriverActionModal(driver)}
+                        >
+                          &#x2715;
+                        </button>
+                      </div>
+                    ))
+                  )}
+
+                  <div className="mgmt-couriers-label">Nearby Messenger</div>
+
+                  {nearbyMessengers.length === 0 ? (
+                    <div className="mgmt-modal__status">
+                      No available drivers.
+                    </div>
+                  ) : (
+                    nearbyMessengers.map((driver) => (
+                      <div className="mgmt-courier-card" key={driver.id}>
+                        <div className="mgmt-courier__left">
+                          <div className="mgmt-courier__photo">
+                            {driver.photo ? (
+                              <img src={driver.photo} alt={driver.name} />
+                            ) : (
+                              <span>{getInitial(driver.name)}</span>
+                            )}
+                          </div>
+
+                          <div className="mgmt-courier__info">
+                            <div className="mgmt-courier__name-row">
+                              <div className="mgmt-courier__name">
+                                {driver.name}
+                              </div>
+                              <span
+                                className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
+                                  driver.status
+                                )}`}
+                              >
+                                {prettyDriverStatus(driver.status)}
+                              </span>
+                            </div>
+                            <div className="mgmt-courier__addr">
+                              {driver.address}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          className="mgmt-x-btn"
+                          aria-label={`Update ${driver.name}`}
+                          onClick={() => openDriverActionModal(driver)}
+                        >
+                          &#x2715;
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </>
               )}
             </div>
           </div>
 
-          {/* Deliveries — horizontal scroll */}
           <div className="mgmt-panel">
             <div className="mgmt-panel__header">
               <div className="mgmt-panel__title">Pending Deliveries</div>
@@ -182,43 +546,187 @@ export default function Management() {
             </div>
 
             <div className="mgmt-deliveries-scroller" ref={scrollerRef}>
-              {DELIVERIES.map((d) => (
-                <div className="mgmt-delivery-card" key={d.id}>
-                  <div className="mgmt-del__id">{d.id}</div>
-                  <div className="mgmt-del__courier">Your Courier: {d.courier}</div>
-
-                  <div className="mgmt-route">
-                    <div className="mgmt-route__pin">&#x1F4CD;</div>
-                    <div>
-                      <div className="mgmt-route__label">Pick up:</div>
-                      <div className="mgmt-route__addr">{d.pickUp}</div>
-                    </div>
-                  </div>
-                  <div className="mgmt-divider" />
-                  <div className="mgmt-route">
-                    <div className="mgmt-route__pin">&#x1F4CD;</div>
-                    <div>
-                      <div className="mgmt-route__label">Drop off:</div>
-                      <div className="mgmt-route__addr">{d.dropOff}</div>
-                    </div>
-                  </div>
-
-                  <div className="mgmt-del__meta">
-                    <div className="mgmt-meta-item">
-                      <div className="mgmt-meta-icon">&#x1F4E6;</div>
-                      <div className="mgmt-meta-val">{d.items} item{d.items !== 1 ? 's' : ''}</div>
-                    </div>
-                    <div className="mgmt-meta-item">
-                      <div className="mgmt-meta-icon">&#x1F552;</div>
-                      <div className="mgmt-meta-val">{d.eta}</div>
-                    </div>
-                  </div>
+              {deliveriesLoading ? (
+                <div className="mgmt-modal__status">Loading deliveries…</div>
+              ) : pendingDeliveries.length === 0 ? (
+                <div className="mgmt-modal__status">
+                  No deliveries found.
                 </div>
-              ))}
+              ) : (
+                pendingDeliveries.map((d) => (
+                  <div className="mgmt-delivery-card" key={d.id}>
+                    <div className="mgmt-del__id">{d.id}</div>
+
+                    <div className="mgmt-del__courier">
+                      Your Courier: {d.courier}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="mgmt-assign-btn"
+                      onClick={() => setAssigningDeliveryId(d.id)}
+                    >
+                      Find a new courier
+                    </button>
+
+                    <div className="mgmt-route">
+                      <div className="mgmt-route__pin">&#x1F4CD;</div>
+                      <div>
+                        <div className="mgmt-route__label">Address:</div>
+                        <div className="mgmt-route__addr">{d.pickUp}</div>
+                      </div>
+                    </div>
+
+                    <div className="mgmt-del__meta">
+                      <div className="mgmt-meta-item">
+                        <div className="mgmt-meta-icon">&#x1F4CB;</div>
+                        <div className="mgmt-meta-val">
+                          {prettyOrderStatus(d.status)}
+                        </div>
+                      </div>
+
+                      {d.eta && (
+                        <div className="mgmt-meta-item">
+                          <div className="mgmt-meta-icon">&#x1F552;</div>
+                          <div className="mgmt-meta-val">{d.eta}</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </section>
       </main>
+
+      {assigningDeliveryId && (
+        <div
+          className="mgmt-modal-overlay"
+          onClick={closeAssignModal}
+          role="presentation"
+        >
+          <div
+            className="mgmt-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select a driver"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mgmt-modal__header">
+              <h3 className="mgmt-modal__title">
+                Assign Driver — {assigningDeliveryId}
+              </h3>
+              <button
+                type="button"
+                className="mgmt-modal__close"
+                onClick={closeAssignModal}
+                aria-label="Close"
+              >
+                &#x2715;
+              </button>
+            </div>
+
+            <div className="mgmt-modal__body">
+              {availableDriversLoading ? (
+                <div className="mgmt-modal__status">Loading drivers…</div>
+              ) : availableDrivers.length === 0 && !assignError ? (
+                <div className="mgmt-modal__status">
+                  No available drivers.
+                </div>
+              ) : (
+                availableDrivers.map((driver) => (
+                  <button
+                    type="button"
+                    key={driver.id}
+                    className="mgmt-modal__driver"
+                    onClick={() => handleAssignDriver(driver.name)}
+                  >
+                    <div className="mgmt-modal__driver-photo">
+                      {getInitial(driver.name)}
+                    </div>
+
+                    <div className="mgmt-modal__driver-info">
+                      <div className="mgmt-modal__driver-name">
+                        {driver.name}
+                      </div>
+                      <div className="mgmt-modal__driver-addr">
+                        {driver.address}
+                      </div>
+                    </div>
+
+                    <span className="mgmt-badge mgmt-badge--available">
+                      Available
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            {assignError && (
+              <div className="mgmt-modal__error">{assignError}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {driverActionModal && (
+        <div
+          className="mgmt-modal-overlay"
+          onClick={closeDriverActionModal}
+          role="presentation"
+        >
+          <div
+            className="mgmt-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm driver action"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mgmt-modal__header">
+              <h3 className="mgmt-modal__title">{driverActionModal.title}</h3>
+              <button
+                type="button"
+                className="mgmt-modal__close"
+                onClick={closeDriverActionModal}
+                aria-label="Close"
+              >
+                &#x2715;
+              </button>
+            </div>
+
+            <div className="mgmt-modal__body">
+              <div className="mgmt-modal__status">
+                {driverActionModal.message}
+              </div>
+            </div>
+
+            {driverActionError && (
+              <div className="mgmt-modal__error">{driverActionError}</div>
+            )}
+
+            <div className="mgmt-modal__footer">
+              <button
+                type="button"
+                className="mgmt-modal__cancel-btn"
+                onClick={closeDriverActionModal}
+                disabled={driverActionLoading}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="mgmt-modal__confirm-btn"
+                onClick={handleConfirmDriverAction}
+                disabled={driverActionLoading}
+              >
+                {driverActionLoading ? 'Saving...' : 'Confirm'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
