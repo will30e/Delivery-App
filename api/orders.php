@@ -159,7 +159,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
     $stmt->bind_param("ss", $driver, $orderId);
 
     if ($stmt->execute()) {
-        echo json_encode(["success" => true, "message" => "Driver updated"]);
+        if ($stmt->affected_rows === 0) {
+            http_response_code(404);
+            echo json_encode(["success" => false, "error" => "Order not found"]);
+        } else {
+            echo json_encode(["success" => true]);
+        }
     } else {
         http_response_code(500);
         echo json_encode(["success" => false, "error" => "Failed to update driver"]);
