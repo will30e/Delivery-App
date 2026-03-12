@@ -88,7 +88,7 @@ if (!$upd->execute()) {
 $upd->close();
 
 // ===== Reset link =====
-$FRONTEND_BASE = "https://aptitude.cse.buffalo.edu/CSE442/2026-Spring/cse-442e/backup/frontend";
+$FRONTEND_BASE = "https://cattle.cse.buffalo.edu/CSE442/2026-Spring/cse-442e/backup/frontend";
 $reset_url = $FRONTEND_BASE . "/#/reset-password?token=" . urlencode($token) . "&email=" . urlencode($email);
 
 
