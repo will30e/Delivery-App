@@ -22,34 +22,41 @@ if ($conn->connect_error) {
     exit;
 }
 
+function respond($code, $payload) {
+    http_response_code($code);
+    echo json_encode($payload);
+    exit;
+}
+
+$method = $_SERVER['REQUEST_METHOD'];
+
 /* =========================
    GET: Read orders
    ========================= */
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-
+if ($method === 'GET') {
     $email = $_GET["email"] ?? null;
 
     if ($email) {
-        $stmt = $conn->prepare("
-            SELECT o.order_id, o.address, o.driver, o.status, o.eta
-            FROM orders o
-            INNER JOIN users u ON o.user_id = u.id
-            WHERE u.email = ?
-            ORDER BY o.id ASC
-        ");
+        $stmt = $conn->prepare(
+            "SELECT o.order_id, o.address, o.driver, o.status, o.eta
+             FROM orders o
+             INNER JOIN users u ON o.user_id = u.id
+             WHERE u.email = ?
+             ORDER BY o.id ASC"
+        );
+        if (!$stmt) {
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
+        }
         $stmt->bind_param("s", $email);
     } else {
-        $stmt = $conn->prepare("
-            SELECT order_id, address, driver, status, eta
-            FROM orders
-            ORDER BY id ASC
-        ");
-    }
-
-    if (!$stmt) {
-        http_response_code(500);
-        echo json_encode(["success" => false, "error" => "Failed to prepare query"]);
-        exit;
+        $stmt = $conn->prepare(
+            "SELECT order_id, address, driver, status, eta
+             FROM orders
+             ORDER BY id ASC"
+        );
+        if (!$stmt) {
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
+        }
     }
 
     $stmt->execute();
@@ -73,109 +80,273 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
 
     $stmt->close();
+    $conn->close();
 
-    echo json_encode([
+    respond(200, [
         "success" => true,
         "counts" => $counts,
         "orders" => $orders
     ]);
-
-    $conn->close();
-    exit;
 }
 
 /* =========================
    POST: Create order
    ========================= */
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($method === 'POST') {
     $data = json_decode(file_get_contents("php://input"), true);
 
-    $email   = $data["email"] ?? "";
-    $orderId = $data["order_id"] ?? "";
-    $address = $data["address"] ?? "";
-    $driver  = $data["driver"] ?? "";
-    $status  = $data["status"] ?? "NEW";
-    $eta     = $data["eta"] ?? "";
+    $order_id = $data["order_id"] ?? "";
+    $email    = $data["email"] ?? "";
+    $address  = $data["address"] ?? "";
+    $driver   = $data["driver"] ?? "Unassigned";
+    $status   = strtoupper($data["status"] ?? "NEW");
+    $eta      = $data["eta"] ?? "";
 
-    if ($email === "" || $orderId === "" || $address === "") {
-        http_response_code(400);
-        echo json_encode(["success" => false, "error" => "Missing required fields"]);
-        $conn->close();
-        exit;
+    if ($order_id === "" || $address === "" || $email === "") {
+        respond(400, ["success" => false, "error" => "Missing required fields"]);
     }
 
     $userStmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
+    if (!$userStmt) {
+        respond(500, ["success" => false, "error" => "Prepare failed"]);
+    }
+
     $userStmt->bind_param("s", $email);
     $userStmt->execute();
     $userResult = $userStmt->get_result();
 
     if ($userResult->num_rows === 0) {
-        http_response_code(404);
-        echo json_encode(["success" => false, "error" => "User not found"]);
         $userStmt->close();
-        $conn->close();
-        exit;
+        respond(404, ["success" => false, "error" => "User not found"]);
     }
 
     $userRow = $userResult->fetch_assoc();
     $userId = $userRow["id"];
     $userStmt->close();
 
-    $insertStmt = $conn->prepare("
-        INSERT INTO orders (order_id, user_id, address, driver, status, eta)
-        VALUES (?, ?, ?, ?, ?, ?)
-    ");
-    $insertStmt->bind_param("sissss", $orderId, $userId, $address, $driver, $status, $eta);
+    $conn->begin_transaction();
 
-    if ($insertStmt->execute()) {
-        echo json_encode(["success" => true, "message" => "Order created"]);
-    } else {
-        http_response_code(500);
-        echo json_encode(["success" => false, "error" => "Failed to create order"]);
+    try {
+        if ($driver !== "" && $driver !== "Unassigned") {
+            $driverStmt = $conn->prepare("SELECT id FROM drivers WHERE name = ?");
+            if (!$driverStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $driverStmt->bind_param("s", $driver);
+            $driverStmt->execute();
+            $driverResult = $driverStmt->get_result();
+
+            if ($driverResult->num_rows === 0) {
+                $driverStmt->close();
+                $conn->rollback();
+                respond(404, ["success" => false, "error" => "Driver not found"]);
+            }
+            $driverStmt->close();
+
+            $activeStmt = $conn->prepare(
+                "SELECT COUNT(*) AS cnt
+                 FROM orders
+                 WHERE driver = ?
+                   AND status <> 'DELIVERED'"
+            );
+            if (!$activeStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $activeStmt->bind_param("s", $driver);
+            $activeStmt->execute();
+            $activeResult = $activeStmt->get_result();
+            $activeRow = $activeResult->fetch_assoc();
+            $activeCount = (int)$activeRow["cnt"];
+            $activeStmt->close();
+
+            if ($activeCount > 0) {
+                $conn->rollback();
+                respond(409, ["success" => false, "error" => "Driver already has an active order"]);
+            }
+        }
+
+        $stmt = $conn->prepare(
+            "INSERT INTO orders (order_id, user_id, address, driver, status, eta)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        );
+        if (!$stmt) {
+            throw new Exception("Prepare failed: " . $conn->error);
+        }
+
+        $stmt->bind_param("sissss", $order_id, $userId, $address, $driver, $status, $eta);
+        $stmt->execute();
+        $stmt->close();
+
+        if ($driver !== "" && $driver !== "Unassigned") {
+            $busyStmt = $conn->prepare("UPDATE drivers SET status = 'busy' WHERE name = ?");
+            if (!$busyStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $busyStmt->bind_param("s", $driver);
+            $busyStmt->execute();
+            $busyStmt->close();
+        }
+
+        $conn->commit();
+        respond(200, ["success" => true]);
+    } catch (Exception $e) {
+        $conn->rollback();
+        respond(500, ["success" => false, "error" => "Failed to create order"]);
     }
-
-    $insertStmt->close();
-    $conn->close();
-    exit;
 }
 
 /* =========================
-   PATCH: Update driver
+   PATCH: Assign / reassign driver
    ========================= */
-if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
+if ($method === 'PATCH') {
     $data = json_decode(file_get_contents("php://input"), true);
 
-    $orderId = $data["order_id"] ?? "";
-    $driver  = $data["driver"] ?? "";
+    $order_id   = $data["order_id"] ?? "";
+    $new_driver = $data["driver"] ?? "";
 
-    if ($orderId === "") {
-        http_response_code(400);
-        echo json_encode(["success" => false, "error" => "Missing order_id"]);
-        $conn->close();
-        exit;
+    if ($order_id === "" || $new_driver === "") {
+        respond(400, ["success" => false, "error" => "Missing required fields"]);
     }
 
-    $stmt = $conn->prepare("UPDATE orders SET driver = ? WHERE order_id = ?");
-    $stmt->bind_param("ss", $driver, $orderId);
+    $conn->begin_transaction();
 
-    if ($stmt->execute()) {
-        if ($stmt->affected_rows === 0) {
-            http_response_code(404);
-            echo json_encode(["success" => false, "error" => "Order not found"]);
-        } else {
-            echo json_encode(["success" => true]);
+    try {
+        $orderStmt = $conn->prepare(
+            "SELECT driver, status FROM orders WHERE order_id = ?"
+        );
+        if (!$orderStmt) {
+            throw new Exception("Prepare failed: " . $conn->error);
         }
-    } else {
-        http_response_code(500);
-        echo json_encode(["success" => false, "error" => "Failed to update driver"]);
-    }
 
-    $stmt->close();
-    $conn->close();
-    exit;
+        $orderStmt->bind_param("s", $order_id);
+        $orderStmt->execute();
+        $orderResult = $orderStmt->get_result();
+
+        if ($orderResult->num_rows === 0) {
+            $orderStmt->close();
+            $conn->rollback();
+            respond(404, ["success" => false, "error" => "Order not found"]);
+        }
+
+        $orderRow = $orderResult->fetch_assoc();
+        $old_driver = $orderRow["driver"] ?? "";
+        $order_status = strtoupper($orderRow["status"] ?? "");
+        $orderStmt->close();
+
+        if ($order_status === "DELIVERED") {
+            $conn->rollback();
+            respond(400, ["success" => false, "error" => "Delivered order cannot be reassigned"]);
+        }
+
+        if ($new_driver !== "Unassigned") {
+            $driverStmt = $conn->prepare(
+                "SELECT id, status FROM drivers WHERE name = ?"
+            );
+            if (!$driverStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $driverStmt->bind_param("s", $new_driver);
+            $driverStmt->execute();
+            $driverResult = $driverStmt->get_result();
+
+            if ($driverResult->num_rows === 0) {
+                $driverStmt->close();
+                $conn->rollback();
+                respond(404, ["success" => false, "error" => "Driver not found"]);
+            }
+            $driverStmt->close();
+
+            $activeStmt = $conn->prepare(
+                "SELECT COUNT(*) AS cnt
+                 FROM orders
+                 WHERE driver = ?
+                   AND status <> 'DELIVERED'"
+            );
+            if (!$activeStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $activeStmt->bind_param("s", $new_driver);
+            $activeStmt->execute();
+            $activeResult = $activeStmt->get_result();
+            $activeRow = $activeResult->fetch_assoc();
+            $newDriverActiveCount = (int)$activeRow["cnt"];
+            $activeStmt->close();
+
+            if ($newDriverActiveCount > 0 && $old_driver !== $new_driver) {
+                $conn->rollback();
+                respond(409, ["success" => false, "error" => "Driver already has an active order"]);
+            }
+        }
+
+        $updateOrderStmt = $conn->prepare(
+            "UPDATE orders SET driver = ? WHERE order_id = ?"
+        );
+        if (!$updateOrderStmt) {
+            throw new Exception("Prepare failed: " . $conn->error);
+        }
+
+        $updateOrderStmt->bind_param("ss", $new_driver, $order_id);
+        $updateOrderStmt->execute();
+        $updateOrderStmt->close();
+
+        if ($new_driver !== "Unassigned") {
+            $busyStmt = $conn->prepare(
+                "UPDATE drivers SET status = 'busy' WHERE name = ?"
+            );
+            if (!$busyStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $busyStmt->bind_param("s", $new_driver);
+            $busyStmt->execute();
+            $busyStmt->close();
+        }
+
+        if ($old_driver !== "" && $old_driver !== "Unassigned" && $old_driver !== $new_driver) {
+            $checkOldStmt = $conn->prepare(
+                "SELECT COUNT(*) AS cnt
+                 FROM orders
+                 WHERE driver = ?
+                   AND status <> 'DELIVERED'"
+            );
+            if (!$checkOldStmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $checkOldStmt->bind_param("s", $old_driver);
+            $checkOldStmt->execute();
+            $oldResult = $checkOldStmt->get_result();
+            $oldRow = $oldResult->fetch_assoc();
+            $activeCount = (int)$oldRow["cnt"];
+            $checkOldStmt->close();
+
+            if ($activeCount === 0) {
+                $releaseStmt = $conn->prepare(
+                    "UPDATE drivers SET status = 'available' WHERE name = ?"
+                );
+                if (!$releaseStmt) {
+                    throw new Exception("Prepare failed: " . $conn->error);
+                }
+
+                $releaseStmt->bind_param("s", $old_driver);
+                $releaseStmt->execute();
+                $releaseStmt->close();
+            }
+        }
+
+        $conn->commit();
+        respond(200, ["success" => true]);
+    } catch (Exception $e) {
+        $conn->rollback();
+        respond(500, ["success" => false, "error" => "Failed to update assignment"]);
+    }
 }
 
-http_response_code(405);
-echo json_encode(["success" => false, "error" => "Method not allowed"]);
 $conn->close();
+respond(405, ["success" => false, "error" => "Method not allowed"]);
 ?>
