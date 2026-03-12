@@ -127,6 +127,8 @@ if ($method === 'POST') {
     $driver   = $data["driver"] ?? "Unassigned";
     $status   = strtoupper($data["status"] ?? "NEW");
     $eta      = $data["eta"] ?? "";
+    $dest_lat = isset($data["dest_lat"]) && is_numeric($data["dest_lat"]) ? (float)$data["dest_lat"] : null;
+    $dest_lng = isset($data["dest_lng"]) && is_numeric($data["dest_lng"]) ? (float)$data["dest_lng"] : null;
 
     if ($order_id === "" || $address === "" || $email === "") {
         respond(400, ["success" => false, "error" => "Missing required fields"]);
@@ -194,14 +196,14 @@ if ($method === 'POST') {
         }
 
         $stmt = $conn->prepare(
-            "INSERT INTO orders (order_id, user_id, address, driver, status, eta)
-             VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO orders (order_id, user_id, address, driver, status, eta, dest_lat, dest_lng)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         );
         if (!$stmt) {
             throw new Exception("Prepare failed: " . $conn->error);
         }
 
-        $stmt->bind_param("sissss", $order_id, $userId, $address, $driver, $status, $eta);
+        $stmt->bind_param("sissssdd", $order_id, $userId, $address, $driver, $status, $eta, $dest_lat, $dest_lng);
         $stmt->execute();
         $stmt->close();
 

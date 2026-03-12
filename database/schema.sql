@@ -41,3 +41,14 @@ INSERT IGNORE INTO users (email, password_hash) VALUES
 -- Seed test order
 INSERT IGNORE INTO orders (order_id, user_id, address, driver, status) VALUES
   ('D1001', (SELECT id FROM users WHERE email = 'testing@gmail.com'), '123 Test Ave', '', 'New');
+
+ALTER TABLE drivers
+  ADD COLUMN lat DECIMAL(10,7) DEFAULT NULL,
+  ADD COLUMN lng DECIMAL(10,7) DEFAULT NULL,
+  ADD COLUMN location_updated_at TIMESTAMP NULL DEFAULT NULL;
+
+ALTER TABLE orders
+  ADD COLUMN dest_lat DECIMAL(10,7) DEFAULT NULL,
+  ADD COLUMN dest_lng DECIMAL(10,7) DEFAULT NULL;
+
+
