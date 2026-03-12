@@ -34,29 +34,55 @@ $method = $_SERVER['REQUEST_METHOD'];
    GET: Read orders
    ========================= */
 if ($method === 'GET') {
-    $email = $_GET["email"] ?? null;
+    $email  = $_GET["email"] ?? null;
+    $status = $_GET["status"] ?? null;
+    $driver = $_GET["driver"] ?? null;
+
+    $validStatuses = ['New', 'In Transit', 'Delivered', 'Cancelled'];
+
+    if ($status !== null && $status !== '') {
+        if (!in_array($status, $validStatuses)) {
+            respond(400, ["success" => false, "error" => "Invalid filter parameter."]);
+        }
+    }
+
+    $sql = "SELECT o.order_id, o.address, o.driver, o.status, o.eta FROM orders o";
+    $where = [];
+    $types = "";
+    $params = [];
 
     if ($email) {
-        $stmt = $conn->prepare(
-            "SELECT o.order_id, o.address, o.driver, o.status, o.eta
-             FROM orders o
-             INNER JOIN users u ON o.user_id = u.id
-             WHERE u.email = ?
-             ORDER BY o.id ASC"
-        );
-        if (!$stmt) {
-            respond(500, ["success" => false, "error" => "Prepare failed"]);
-        }
-        $stmt->bind_param("s", $email);
-    } else {
-        $stmt = $conn->prepare(
-            "SELECT order_id, address, driver, status, eta
-             FROM orders
-             ORDER BY id ASC"
-        );
-        if (!$stmt) {
-            respond(500, ["success" => false, "error" => "Prepare failed"]);
-        }
+        $sql .= " INNER JOIN users u ON o.user_id = u.id";
+        $where[] = "u.email = ?";
+        $types .= "s";
+        $params[] = $email;
+    }
+
+    if ($status !== null && $status !== '') {
+        $where[] = "o.status = ?";
+        $types .= "s";
+        $params[] = $status;
+    }
+
+    if ($driver !== null && $driver !== '') {
+        $where[] = "o.driver = ?";
+        $types .= "s";
+        $params[] = $driver;
+    }
+
+    if (count($where) > 0) {
+        $sql .= " WHERE " . implode(" AND ", $where);
+    }
+
+    $sql .= " ORDER BY o.id ASC";
+
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        respond(500, ["success" => false, "error" => "Prepare failed"]);
+    }
+
+    if (count($params) > 0) {
+        $stmt->bind_param($types, ...$params);
     }
 
     $stmt->execute();
@@ -73,9 +99,9 @@ if ($method === 'GET') {
     while ($row = $result->fetch_assoc()) {
         $orders[] = $row;
 
-        $status = strtoupper(trim($row["status"]));
-        if (isset($counts[$status])) {
-            $counts[$status]++;
+        $st = strtoupper(trim($row["status"]));
+        if (isset($counts[$st])) {
+            $counts[$st]++;
         }
     }
 
