@@ -1,41 +1,65 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
 
 const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
+const STATUSES = ['New', 'In Transit', 'Delivered', 'Cancelled'];
 
 export default function Orders() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
+  const [drivers, setDrivers] = useState([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [driverFilter, setDriverFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      if (!user?.email) {
-        setLoading(false);
-        return;
+  const fetchOrders = useCallback(async (status, driver) => {
+    if (!user?.email) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ email: user.email });
+      if (status) params.set('status', status);
+      if (driver) params.set('driver', driver);
+
+      const res = await fetch(`${API_BASE}/api/orders.php?${params}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+      } else {
+        setOrders([]);
       }
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/orders.php?email=${encodeURIComponent(user.email)}`
-        );
-        const data = await res.json();
-        if (data.success && Array.isArray(data.orders)) {
-          setOrders(data.orders);
-        }
-      } catch {
-        // Silently fail — table will show empty
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchOrders();
+    } catch {
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
+  useEffect(() => {
+    fetchOrders(statusFilter, driverFilter);
+  }, [fetchOrders, statusFilter, driverFilter]);
+
+  useEffect(() => {
+    const loadDrivers = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/drivers.php`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.drivers)) {
+          setDrivers(data.drivers);
+        }
+      } catch { /* ignore */ }
+    };
+    loadDrivers();
+  }, []);
+
   const filtered = orders.filter((order) => {
+    if (!search) return true;
     const term = search.toLowerCase();
     return (
       order.order_id.toLowerCase().includes(term) ||
@@ -68,6 +92,31 @@ export default function Orders() {
           />
         </div>
 
+        {/* Filters */}
+        <div className="orders-filters">
+          <select
+            className="orders-filters__select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">All Statuses</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+
+          <select
+            className="orders-filters__select"
+            value={driverFilter}
+            onChange={(e) => setDriverFilter(e.target.value)}
+          >
+            <option value="">All Drivers</option>
+            {drivers.map((d) => (
+              <option key={d.id} value={d.name}>{d.name}</option>
+            ))}
+          </select>
+        </div>
+
         {/* Order History Table */}
         <div className="orders-content">
           <h1 className="orders-content__title">Order History</h1>
@@ -93,7 +142,7 @@ export default function Orders() {
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="orders-table__empty">
-                      No orders found.
+                      No deliveries with this status.
                     </td>
                   </tr>
                 ) : (
