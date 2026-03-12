@@ -120,7 +120,7 @@
   box-shadow: 0 14px 40px rgba(17, 24, 39, 0.08);
   padding: 16px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 100px;
@@ -129,8 +129,9 @@
 .mgmt-courier__left {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
+  flex: 1;
 }
 
 .mgmt-courier__photo {
@@ -140,6 +141,12 @@
   background: #e5e7eb;
   overflow: hidden;
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #374151;
+  font-weight: 800;
+  font-size: 18px;
 }
 
 .mgmt-courier__photo img {
@@ -150,31 +157,54 @@
 
 .mgmt-courier__info {
   min-width: 0;
+  flex: 1;
 }
 
 .mgmt-courier__name-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   min-width: 0;
+  width: 100%;
+  flex-wrap: nowrap;
 }
 
 .mgmt-courier__name {
   font-weight: 900;
   font-size: 18px;
+  min-width: 0;
+  flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
 }
 
+.mgmt-courier__addr {
+  color: #6b7280;
+  font-size: 13px;
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Status Badge ===== */
 .mgmt-badge {
-  font-size: 11px;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
+  font-size: 12px;
   font-weight: 800;
   border: 1px solid transparent;
   white-space: nowrap;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .mgmt-badge--available {
@@ -183,16 +213,22 @@
   border-color: #bbf7d0;
 }
 
-.mgmt-badge--unavailable {
+.mgmt-badge--busy {
   background: #ffedd5;
-  color: #9a3412;
+  color: #c2410c;
   border-color: #fed7aa;
 }
 
-.mgmt-courier__addr {
-  color: #6b7280;
-  font-size: 13px;
-  margin-top: 2px;
+.mgmt-badge--offline {
+  background: #e5e7eb;
+  color: #4b5563;
+  border-color: #d1d5db;
+}
+
+.mgmt-badge--unavailable {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
 }
 
 .mgmt-x-btn {
@@ -205,10 +241,19 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  font-size: 16px;
+  color: #374151;
+  transition: background 0.15s ease, transform 0.15s ease;
+  align-self: center;
 }
 
 .mgmt-x-btn:hover {
   background: #f3f4f6;
+  transform: translateY(-1px);
+}
+
+.mgmt-x-btn:active {
+  transform: translateY(0);
 }
 
 /* ===== Deliveries Scroller (horizontal scroll) ===== */
@@ -266,7 +311,7 @@
   margin-top: -6px;
 }
 
-/* ===== Route (pick-up / drop-off) ===== */
+/* ===== Route ===== */
 .mgmt-route {
   display: grid;
   grid-template-columns: 46px 1fr;
@@ -305,7 +350,7 @@
   margin: 2px 0 0;
 }
 
-/* ===== Delivery Meta (items + ETA) ===== */
+/* ===== Delivery Meta ===== */
 .mgmt-del__meta {
   display: flex;
   align-items: center;
@@ -354,6 +399,12 @@
 .mgmt-assign-btn:hover {
   opacity: 0.9;
   transform: translateY(-1px);
+}
+
+.mgmt-assign-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* ===== Modal Overlay ===== */
@@ -427,6 +478,7 @@
   padding: 32px 16px;
   color: #6b7280;
   font-size: 14px;
+  line-height: 1.5;
 }
 
 .mgmt-modal__driver {
@@ -446,6 +498,11 @@
 .mgmt-modal__driver:hover {
   background: #f0f7ff;
   border-color: #93c5fd;
+}
+
+.mgmt-modal__driver.is-selected {
+  background: #eff6ff;
+  border-color: #60a5fa;
 }
 
 .mgmt-modal__driver-photo {
@@ -479,11 +536,54 @@
 }
 
 .mgmt-modal__error {
-  padding: 10px 20px;
+  margin: 0 20px 12px;
+  padding: 10px 12px;
   font-size: 13px;
   background: #ffe2e2;
-  border-top: 1px solid #ffc9c9;
+  border: 1px solid #ffc9c9;
+  border-radius: 12px;
   color: #8b1e1e;
+}
+
+.mgmt-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.mgmt-modal__cancel-btn,
+.mgmt-modal__confirm-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 96px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.mgmt-modal__cancel-btn {
+  background: #eef1f5;
+  color: #1f2937;
+}
+
+.mgmt-modal__confirm-btn {
+  background: #2563eb;
+  color: #fff;
+}
+
+.mgmt-modal__cancel-btn:hover,
+.mgmt-modal__confirm-btn:hover {
+  transform: translateY(-1px);
+}
+
+.mgmt-modal__cancel-btn:disabled,
+.mgmt-modal__confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* ===== Responsive ===== */
@@ -538,12 +638,19 @@
 
   .mgmt-courier__name {
     font-size: 15px;
-    max-width: 140px;
   }
 
   .mgmt-courier__photo {
     width: 38px;
     height: 38px;
+    font-size: 14px;
+  }
+
+  .mgmt-badge {
+    min-width: 64px;
+    height: 22px;
+    font-size: 11px;
+    padding: 0 8px;
   }
 
   .mgmt-delivery-card {
@@ -621,6 +728,16 @@
     width: 36px;
     height: 36px;
     font-size: 14px;
+  }
+
+  .mgmt-modal__footer {
+    padding: 14px 16px 18px;
+  }
+
+  .mgmt-modal__cancel-btn,
+  .mgmt-modal__confirm-btn {
+    min-width: 88px;
+    padding: 10px 14px;
   }
 
   .mgmt-x-btn {

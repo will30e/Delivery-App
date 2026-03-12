@@ -9,6 +9,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+/* $host = "localhost";
+$db = "cse442_2026_spring_team_e_db";
+$user = "root";
+$pass = ""; */
+
+
 $host = "localhost";
 $db   = "cse442_2026_spring_team_e_db";
 $user = "sliu224";

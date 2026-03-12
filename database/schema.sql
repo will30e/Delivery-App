@@ -1,22 +1,18 @@
-DROP TABLE IF EXISTS orders;
-DROP TABLE IF EXISTS drivers;
-DROP TABLE IF EXISTS users;
-
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL
 );
 
-CREATE TABLE drivers (
+CREATE TABLE IF NOT EXISTS drivers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
-  status ENUM('available','unavailable') NOT NULL DEFAULT 'available',
+  status ENUM('available','busy','offline') NOT NULL DEFAULT 'available',
   phone VARCHAR(20) NOT NULL DEFAULT '',
   address VARCHAR(255) NOT NULL DEFAULT ''
 );
 
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id VARCHAR(20) NOT NULL UNIQUE,
   user_id INT NOT NULL,
@@ -28,12 +24,20 @@ CREATE TABLE orders (
 );
 
 -- Seed drivers
-INSERT INTO drivers (name, status, phone, address) VALUES
-  ('Sam Kelly',    'unavailable', '555-0101', '123 New York'),
-  ('Sean Paul',    'available',   '555-0102', '123 New York'),
-  ('Bob Ross',     'available',   '555-0103', 'Kings Park'),
-  ('Maya Cruz',    'available',   '555-0104', 'Midtown'),
-  ('David Lin',    'unavailable', '555-0105', 'Queens Blvd'),
-  ('Aisha Brown',  'available',   '555-0106', 'SoHo'),
-  ('Carlos Vega',  'available',   '555-0107', 'Downtown'),
-  ('Jin Park',     'unavailable', '555-0108', 'Brooklyn');
+INSERT IGNORE INTO drivers (name, status, phone, address) VALUES
+  ('Sam Kelly',    'offline',   '555-0101', '123 New York'),
+  ('Sean Paul',    'available', '555-0102', '123 New York'),
+  ('Bob Ross',     'available', '555-0103', 'Kings Park'),
+  ('Maya Cruz',    'available', '555-0104', 'Midtown'),
+  ('David Lin',    'offline',   '555-0105', 'Queens Blvd'),
+  ('Aisha Brown',  'available', '555-0106', 'SoHo'),
+  ('Carlos Vega',  'available', '555-0107', 'Downtown'),
+  ('Jin Park',     'offline',   '555-0108', 'Brooklyn');
+
+-- Seed test user (password: "password123")
+INSERT IGNORE INTO users (email, password_hash) VALUES
+  ('testing@gmail.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+
+-- Seed test order
+INSERT IGNORE INTO orders (order_id, user_id, address, driver, status) VALUES
+  ('D1001', (SELECT id FROM users WHERE email = 'testing@gmail.com'), '123 Test Ave', '', 'New');
