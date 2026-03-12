@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "deploy": "vite build && cp -r dist/* /data/web/CSE442/2026-Spring/cse-442e/",
+    "deploy": "vite build && cp -r dist/. /data/web/CSE442/2026-Spring/cse-442e/",
     "lint": "eslint .",
     "preview": "vite preview"
   },

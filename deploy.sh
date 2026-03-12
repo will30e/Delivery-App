@@ -28,6 +28,6 @@ echo "Building..."
 $NPM run build
 
 echo "Deploying to $WEB_ROOT..."
-cp -r dist/* "$WEB_ROOT/"
+cp -r dist/. "$WEB_ROOT/"
 
 echo "Done. App deployed to $WEB_ROOT"
