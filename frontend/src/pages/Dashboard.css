@@ -171,57 +171,20 @@
 }
 
 /* ===== Map Placeholder ===== */
+/* ===== Map ===== */
 .dash-map {
   margin-top: 16px;
-  height: 260px;
-  border: 1px dashed #cfcfd8;
+  padding: 16px;
+  border: 1px solid var(--color-gray-200);
   border-radius: 18px;
-  background: linear-gradient(180deg, #fafafb, #f1f1f6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-gray-500);
-  font-weight: 900;
-  font-size: 0.9rem;
+  background: var(--color-white);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
 }
 
-.dash-warning {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid #ffe3a3;
-  background: #fff9e8;
-  color: #8a6700;
-  font-weight: 700;
-  font-size: 0.875rem;
-}
-
-.dash-map-section {
-  margin-top: 16px;
-}
-
-.dash-map-real {
-  margin-top: 8px;
-  height: 420px;
-  border: 1px solid #ddd;
-  border-radius: 18px;
+.delivery-map-frame {
+  height: 360px;
+  border-radius: 16px;
   overflow: hidden;
-  position: relative;
-  background: #f8f9fb;
-}
-
-.dash-map-empty {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 500;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-weight: 700;
-  color: #333;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 /* ===== Mobile ===== */
