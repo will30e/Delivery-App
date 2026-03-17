@@ -171,18 +171,20 @@
 }
 
 /* ===== Map Placeholder ===== */
+/* ===== Map ===== */
 .dash-map {
   margin-top: 16px;
-  height: 260px;
-  border: 1px dashed #cfcfd8;
+  padding: 16px;
+  border: 1px solid var(--color-gray-200);
   border-radius: 18px;
-  background: linear-gradient(180deg, #fafafb, #f1f1f6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-gray-500);
-  font-weight: 900;
-  font-size: 0.9rem;
+  background: var(--color-white);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+}
+
+.delivery-map-frame {
+  height: 360px;
+  border-radius: 16px;
+  overflow: hidden;
 }
 
 /* ===== Mobile ===== */
