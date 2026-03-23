@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import DeliveryMap from '../components/DeliveryMap';
@@ -21,6 +22,7 @@ function humanStatus (status) {
 
 export default function Dashboard () {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -34,10 +36,10 @@ export default function Dashboard () {
   useEffect(() => {
     const load = async () => {
       try {
-        const email = localStorage.getItem('email'); // 按你的项目实际存法改
+        const email = user?.email;
 
         if (!email) {
-          console.error('No email found in localStorage');
+          console.error('No authenticated user email found');
           setError(true);
           return;
         }
@@ -73,7 +75,7 @@ export default function Dashboard () {
     };
 
     load();
-  }, []);
+  }, [user]);
 
   const stats = [
     { title: 'New Orders', value: counts.new },
