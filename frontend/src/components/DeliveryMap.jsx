@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Tooltip,
+  useMap
+} from 'react-leaflet';
+import L from 'leaflet';
+
+// 修复 Vite / React 下 Leaflet 默认图标路径问题
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).href,
+  iconUrl: new URL('leaflet/dist/images/marker-icon.png', import.meta.url).href,
+  shadowUrl: new URL('leaflet/dist/images/marker-shadow.png', import.meta.url).href,
+});
+
+function humanStatus (status) {
+  switch (status) {
+    case 'NEW': return 'New';
+    case 'IN_QUEUE': return 'In Queue';
+    case 'IN_TRANSIT': return 'In Transit';
+    case 'DELIVERED': return 'Delivered';
+    default: return status || '';
+  }
+}
+
+function FitBounds ({ userLocation, orders }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const points = [];
+
+    if (userLocation) {
+      points.push([userLocation.lat, userLocation.lng]);
+    }
+
+    orders.forEach((o) => {
+      if (o.latitude != null && o.longitude != null) {
+        points.push([Number(o.latitude), Number(o.longitude)]);
+      }
+    });
+
+    if (points.length === 1) {
+      map.setView(points[0], 14);
+    } else if (points.length > 1) {
+      map.fitBounds(points, { padding: [40, 40] });
+    }
+  }, [map, userLocation, orders]);
+
+  return null;
+}
+
+export default function DeliveryMap ({ orders }) {
+  const [userLocation, setUserLocation] = useState(null);
+  const [geoError, setGeoError] = useState('');
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setGeoError('Geolocation is not supported in this browser.');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+        setGeoError('');
+      },
+      () => {
+        setGeoError('Location permission denied. Showing fallback map view.');
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
+  }, []);
+
+  const deliveryOrders = useMemo(() => {
+    return orders.filter(
+      (o) => o.latitude != null && o.longitude != null
+    );
+  }, [orders]);
+
+  const defaultCenter = userLocation
+    ? [userLocation.lat, userLocation.lng]
+    : deliveryOrders.length > 0
+      ? [Number(deliveryOrders[0].latitude), Number(deliveryOrders[0].longitude)]
+      : [42.8864, -78.8784]; // Buffalo fallback
+
+  return (
+    <div>
+      {geoError && (
+        <div className="dash-error" style={{ marginBottom: '12px' }}>
+          {geoError}
+        </div>
+      )}
+
+      {deliveryOrders.length === 0 && (
+        <div className="dash-error" style={{ marginBottom: '12px' }}>
+          No active deliveries found.
+        </div>
+      )}
+
+      <div className="delivery-map-frame">
+        <MapContainer
+          center={defaultCenter}
+          zoom={13}
+          style={{ height: '100%', width: '100%' }}
+        >
+          <TileLayer
+            attribution='&copy; OpenStreetMap contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          <FitBounds userLocation={userLocation} orders={deliveryOrders} />
+
+          {userLocation && (
+            <Marker position={[userLocation.lat, userLocation.lng]}>
+              <Tooltip>Your Location</Tooltip>
+              <Popup>
+                <div>
+                  <strong>Your Location</strong>
+                </div>
+              </Popup>
+            </Marker>
+          )}
+
+          {deliveryOrders.map((o) => (
+            <Marker
+              key={o.order_id}
+              position={[Number(o.latitude), Number(o.longitude)]}
+            >
+              <Popup>
+                <div>
+                  <div><strong>Order ID:</strong> {o.order_id}</div>
+                  <div><strong>Address:</strong> {o.address}</div>
+                  <div><strong>Status:</strong> {humanStatus(o.status)}</div>
+                  <div><strong>Driver:</strong> {o.driver || 'Unassigned'}</div>
+                  <div><strong>ETA:</strong> {o.eta || 'N/A'}</div>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+      </div>
+    </div>
+  );
+}

@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
+import DeliveryMap from '../components/DeliveryMap';
 import './Dashboard.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
-function humanStatus(status) {
+
+const API_BASE = import.meta.env.VITE_API_BASE || '';
+
+function humanStatus (status) {
   switch (status) {
     case 'NEW': return 'New';
     case 'IN_QUEUE': return 'In Queue';
@@ -17,43 +19,67 @@ function humanStatus(status) {
   }
 }
 
-export default function Dashboard() {
-  const { user } = useAuth();
+export default function Dashboard () {
   const navigate = useNavigate();
 
-  const [counts, setCounts] = useState({ NEW: 0, IN_QUEUE: 0, IN_TRANSIT: 0, DELIVERED: 0 });
+  const [counts, setCounts] = useState({
+    new: 0,
+    in_queue: 0,
+    in_transit: 0,
+    delivered: 0,
+  });
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!user?.email) return;
-
     const load = async () => {
       try {
+        const email = localStorage.getItem('email'); // 按你的项目实际存法改
+
+        if (!email) {
+          console.error('No email found in localStorage');
+          setError(true);
+          return;
+        }
+
         const res = await fetch(
-          `${API_BASE}/api/orders_summary.php?email=${encodeURIComponent(user.email)}`,
+          `${API_BASE}/api/orders_summary.php?email=${encodeURIComponent(email)}`,
           { cache: 'no-store' }
         );
+
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
         const data = await res.json();
+        console.log('API counts:', data.counts);
+        console.log('API orders:', data.orders);
 
         if (data.success) {
-          setCounts(data.counts || { NEW: 0, IN_QUEUE: 0, IN_TRANSIT: 0, DELIVERED: 0 });
+          setCounts({
+            new: data.counts?.NEW || 0,
+            in_queue: data.counts?.IN_QUEUE || 0,
+            in_transit: data.counts?.IN_TRANSIT || 0,
+            delivered: data.counts?.DELIVERED || 0,
+          });
+
           setOrders(data.orders || []);
           setError(false);
+        } else {
+          setError(true);
         }
-      } catch {
+      } catch (err) {
+        console.error(err);
         setError(true);
       }
     };
+
     load();
-  }, [user]);
+  }, []);
 
   const stats = [
-    { title: 'New Orders', value: counts.NEW },
-    { title: 'In Queue', value: counts.IN_QUEUE },
-    { title: 'In Transit', value: counts.IN_TRANSIT },
-    { title: 'Delivered', value: counts.DELIVERED },
+    { title: 'New Orders', value: counts.new },
+    { title: 'In Queue', value: counts.in_queue },
+    { title: 'In Transit', value: counts.in_transit },
+    { title: 'Delivered', value: counts.delivered },
   ];
 
   return (
@@ -71,7 +97,6 @@ export default function Dashboard() {
           </div>
         </DashTopBar>
 
-        {/* Summary cards */}
         <section className="dash-cards" aria-label="Summary cards">
           {stats.map((s) => (
             <div className="dash-card" key={s.title}>
@@ -81,7 +106,6 @@ export default function Dashboard() {
           ))}
         </section>
 
-        {/* CTA */}
         <div className="dash-cta-row">
           <button
             type="button"
@@ -92,14 +116,12 @@ export default function Dashboard() {
           </button>
         </div>
 
-        {/* Error banner */}
         {error && (
           <div className="dash-error">
             Failed to load orders from database.
           </div>
         )}
 
-        {/* Orders table */}
         <section className="dash-panel" aria-label="Orders table">
           <div className="dash-panel__title">Order</div>
           <table className="dash-table">
@@ -128,8 +150,9 @@ export default function Dashboard() {
                     role="link"
                     onClick={() => navigate(`/orders?id=${encodeURIComponent(o.order_id)}`)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ')
+                      if (e.key === 'Enter' || e.key === ' ') {
                         navigate(`/orders?id=${encodeURIComponent(o.order_id)}`);
+                      }
                     }}
                   >
                     <td className="dash-table__id">{o.order_id}</td>
@@ -144,9 +167,8 @@ export default function Dashboard() {
           </table>
         </section>
 
-        {/* Map placeholder */}
-        <section className="dash-map" aria-label="Map placeholder">
-          Map Placeholder (not functional)
+        <section className="dash-map" aria-label="Delivery map">
+          <DeliveryMap orders={orders} />
         </section>
       </main>
     </div>
