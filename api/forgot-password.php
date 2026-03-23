@@ -1,22 +1,11 @@
 <?php
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-  http_response_code(200);
-  exit();
-}
-
+require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . "/PHPMailer/src/Exception.php";
 require_once __DIR__ . "/PHPMailer/src/PHPMailer.php";
 require_once __DIR__ . "/PHPMailer/src/SMTP.php";
-require_once __DIR__ . "/db.php";
-
-
-header("Content-Type: application/json; charset=UTF-8");
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
   http_response_code(405);
@@ -32,24 +21,6 @@ if ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
   echo json_encode(["success" => false, "error" => "Invalid email."]);
   exit;
 }
-
-// ===== DB (match your login.php) =====
-//$host = "localhost";
-//$db = "cse442_2026_spring_team_e_db";
-//$user = "sliu224";
-//$pass = "50573862";
-//$host = "localhost";
-//$db = "cse442_2026_spring_team_e_db";
-//$user = "root";
-//$pass = ""; // XAMPP 默认空密码
-
-//$conn = new mysqli($host, $user, $pass, $db);
-//if ($conn->connect_error) {
-//  http_response_code(500);
-//  echo json_encode(["success" => false, "error" => "DB connection failed"]);
-//  exit;
-//}
-//$conn->set_charset("utf8mb4");
 
 // ===== Find user =====
 $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
