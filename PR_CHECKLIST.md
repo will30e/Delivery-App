@@ -6,8 +6,9 @@
 - [ ] Get the user email via `useAuth()` from `context/AuthContext.jsx` — do **not** use `localStorage` or `sessionStorage` directly.
 - [ ] Do **not** edit `vite.config.js`.
 
-## New PHP Endpoint
-- [ ] Start with `require_once __DIR__ . '/bootstrap.php';` — this gives you CORS, DB (`$conn`), and `respond()`. Do **not** add your own headers, credentials, or respond function.
+## PHP Backend
+- [ ] Before creating a new file, check if an existing endpoint already covers your feature's scope (e.g., `orders.php` handles GET, POST, and PATCH for orders). Add a new method handler to the existing file instead.
+- [ ] New endpoints start with `require_once __DIR__ . '/bootstrap.php';` — this gives you CORS, DB (`$conn`), and `respond()`. Do **not** add your own headers, credentials, or respond function.
 - [ ] Use `respond($code, $payload)` for all JSON responses.
 
 ## Database Changes
