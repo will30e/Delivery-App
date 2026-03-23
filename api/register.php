@@ -44,9 +44,9 @@ try {
     }
 
     $testOrders = [
-        ["ORD" . time() . "A", $user_id, "145 Maple Rd, Buffalo NY", "Driver_Alex", "pending", "25 min"],
-        ["ORD" . time() . "B", $user_id, "220 Niagara St, Buffalo NY", "Driver_Jason", "assigned", "18 min"],
-        ["ORD" . time() . "C", $user_id, "18 W Ferry St, Buffalo NY", "Driver_Sam", "delivering", "10 min"]
+        ["ORD" . time() . "A", $user_id, "145 Maple Rd, Buffalo NY", "", "NEW", "25 min"],
+        ["ORD" . time() . "B", $user_id, "220 Niagara St, Buffalo NY", "", "IN_QUEUE", "18 min"],
+        ["ORD" . time() . "C", $user_id, "18 W Ferry St, Buffalo NY", "", "IN_TRANSIT", "10 min"]
     ];
 
     foreach ($testOrders as $order) {
