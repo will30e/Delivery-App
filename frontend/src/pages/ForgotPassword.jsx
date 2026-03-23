@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE } from '../config';
 import AuthLayout from '../components/AuthLayout';
 import './AuthForms.css';
-
-const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export default function ForgotPassword() {
   const navigate = useNavigate();

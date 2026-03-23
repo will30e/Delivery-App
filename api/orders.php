@@ -1,31 +1,16 @@
 <?php
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
+require_once __DIR__ . '/bootstrap.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-$host = "localhost";
-$db   = "cse442_2026_spring_team_e_db";
-$user = "sliu224";
-$pass = "50573862";
-
-$conn = new mysqli($host, $user, $pass, $db);
-
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode(["success" => false, "error" => "DB connection failed"]);
-    exit;
-}
-
-function respond($code, $payload) {
-    http_response_code($code);
-    echo json_encode($payload);
-    exit;
+function geocodeAddress($address, $apiKey) {
+    $url = "https://api.geoapify.com/v1/geocode/search?text=" .
+        urlencode($address) . "&limit=1&apiKey=" . urlencode($apiKey);
+    $response = @file_get_contents($url);
+    if ($response === false) return null;
+    $data = json_decode($response, true);
+    if (!isset($data["features"]) || !is_array($data["features"]) || count($data["features"]) === 0) return null;
+    $coords = $data["features"][0]["geometry"]["coordinates"] ?? null;
+    if (!$coords || count($coords) < 2) return null;
+    return ["lng" => (float)$coords[0], "lat" => (float)$coords[1]];
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
@@ -46,7 +31,7 @@ if ($method === 'GET') {
         }
     }
 
-    $sql = "SELECT o.order_id, o.address, o.driver, o.status, o.eta FROM orders o";
+    $sql = "SELECT o.id, o.order_id, o.address, o.driver, o.status, o.eta, o.dest_lat, o.dest_lng FROM orders o";
     $where = [];
     $types = "";
     $params = [];
@@ -97,12 +82,39 @@ if ($method === 'GET') {
     ];
 
     while ($row = $result->fetch_assoc()) {
-        $orders[] = $row;
+        // Geocode if missing coordinates
+        $needsGeocode = ($row["dest_lat"] === null || $row["dest_lng"] === null) && !empty($row["address"]);
+        if ($needsGeocode) {
+            $coords = geocodeAddress($row["address"], $GEOAPIFY_API_KEY);
+            if ($coords) {
+                $row["dest_lat"] = $coords["lat"];
+                $row["dest_lng"] = $coords["lng"];
+                $updateStmt = $conn->prepare("UPDATE orders SET dest_lat = ?, dest_lng = ? WHERE id = ?");
+                if ($updateStmt) {
+                    $lat = (float)$row["dest_lat"];
+                    $lng = (float)$row["dest_lng"];
+                    $oid = (int)$row["id"];
+                    $updateStmt->bind_param("ddi", $lat, $lng, $oid);
+                    $updateStmt->execute();
+                    $updateStmt->close();
+                }
+            }
+        }
 
         $st = strtoupper(trim($row["status"]));
         if (isset($counts[$st])) {
             $counts[$st]++;
         }
+
+        $orders[] = [
+            "order_id"  => $row["order_id"],
+            "address"   => $row["address"],
+            "driver"    => $row["driver"],
+            "status"    => $row["status"],
+            "eta"       => $row["eta"],
+            "latitude"  => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
+            "longitude" => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null
+        ];
     }
 
     $stmt->close();
@@ -196,7 +208,7 @@ if ($method === 'POST') {
         }
 
         $stmt = $conn->prepare(
-            "INSERT INTO orders (order_id, user_id, address, driver, status, eta, latitude, longitude)
+            "INSERT INTO orders (order_id, user_id, address, driver, status, eta, dest_lat, dest_lng)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         );
         if (!$stmt) {

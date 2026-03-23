@@ -1,29 +1,5 @@
 <?php
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, PATCH, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-require_once __DIR__ . "/config.php";
-
-$conn = new mysqli($DB_HOST, $DB_USER, $DB_PASS, $DB_NAME);
-
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode(["success" => false, "error" => "DB connection failed"]);
-    exit;
-}
-
-function respond($code, $payload) {
-    http_response_code($code);
-    echo json_encode($payload);
-    exit;
-}
+require_once __DIR__ . '/bootstrap.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -50,7 +26,7 @@ if ($method === 'GET') {
 
     $stmt = $conn->prepare(
         "SELECT d.id, d.name, d.status, d.phone, d.lat, d.lng, d.location_updated_at,
-                o.order_id, o.address AS dest_address, o.latitude, o.longitude,
+                o.order_id, o.address AS dest_address, o.dest_lat, o.dest_lng,
                 o.status AS order_status, o.user_id AS order_owner_id
          FROM drivers d
          LEFT JOIN orders o ON o.driver = d.name AND o.status NOT IN ('DELIVERED', 'Delivered', 'Cancelled')
@@ -94,8 +70,8 @@ if ($method === 'GET') {
                 $driversMap[$driverId]["active_order"] = [
                     "order_id"     => $row["order_id"],
                     "address"      => $row["dest_address"],
-                    "latitude"     => $row["latitude"] !== null ? (float)$row["latitude"] : null,
-                    "longitude"    => $row["longitude"] !== null ? (float)$row["longitude"] : null,
+                    "latitude"     => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
+                    "longitude"    => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null,
                     "order_status" => $row["order_status"]
                 ];
             }
