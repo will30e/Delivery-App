@@ -89,7 +89,7 @@ if ($method === 'GET') {
             if ($coords) {
                 $row["dest_lat"] = $coords["lat"];
                 $row["dest_lng"] = $coords["lng"];
-                $updateStmt = $conn->prepare("UPDATE orders SET dest_lat = ?, dest_lng = ? WHERE id = ?");
+                $updateStmt = $conn->prepare("UPDATE orders SET dest_lat = ?, dest_lng = ?, geocoded_at = NOW() WHERE id = ?");
                 if ($updateStmt) {
                     $lat = (float)$row["dest_lat"];
                     $lng = (float)$row["dest_lng"];
