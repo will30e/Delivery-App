@@ -41,3 +41,5 @@ INSERT IGNORE INTO users (email, password_hash) VALUES
 -- Seed test order
 INSERT IGNORE INTO orders (order_id, user_id, address, driver, status) VALUES
   ('D1001', (SELECT id FROM users WHERE email = 'testing@gmail.com'), '123 Test Ave', '', 'New');
+
+
