@@ -8,6 +8,7 @@ import {
   useMap
 } from 'react-leaflet';
 import L from 'leaflet';
+import { formatOrderStatus } from '../config';
 
 // 修复 Vite / React 下 Leaflet 默认图标路径问题
 delete L.Icon.Default.prototype._getIconUrl;
@@ -16,16 +17,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: new URL('leaflet/dist/images/marker-icon.png', import.meta.url).href,
   shadowUrl: new URL('leaflet/dist/images/marker-shadow.png', import.meta.url).href,
 });
-
-function humanStatus (status) {
-  switch (status) {
-    case 'NEW': return 'New';
-    case 'IN_QUEUE': return 'In Queue';
-    case 'IN_TRANSIT': return 'In Transit';
-    case 'DELIVERED': return 'Delivered';
-    default: return status || '';
-  }
-}
 
 function FitBounds ({ userLocation, orders }) {
   const map = useMap();
@@ -141,7 +132,7 @@ export default function DeliveryMap ({ orders }) {
                 <div>
                   <div><strong>Order ID:</strong> {o.order_id}</div>
                   <div><strong>Address:</strong> {o.address}</div>
-                  <div><strong>Status:</strong> {humanStatus(o.status)}</div>
+                  <div><strong>Status:</strong> {formatOrderStatus(o.status)}</div>
                   <div><strong>Driver:</strong> {o.driver || 'Unassigned'}</div>
                   <div><strong>ETA:</strong> {o.eta || 'N/A'}</div>
                 </div>

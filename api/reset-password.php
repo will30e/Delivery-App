@@ -1,33 +1,8 @@
 <?php
-header("Content-Type: application/json; charset=UTF-8");
-
-// ====== CORS ======
-
-$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$allowed = [
-  "http://localhost:5173",
-  "https://aptitude.cse.buffalo.edu",
-  "https://cattle.cse.buffalo.edu"
-];
-
-if (in_array($origin, $allowed, true)) {
-  header("Access-Control-Allow-Origin: $origin");
-} else {
-  // 兜底：不回 Origin 也行，避免线上直接被挡（你们也可以改成严格白名单）
-  header("Access-Control-Allow-Origin: *");
-}
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-  http_response_code(204);
-  exit;
-}
+require_once __DIR__ . '/bootstrap.php';
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-  http_response_code(405);
-  echo json_encode(["success" => false, "error" => "Method not allowed"]);
-  exit;
+  respond(405, ["success" => false, "error" => "Method not allowed"]);
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
@@ -55,11 +30,9 @@ if ($new_password === "" || strlen($new_password) < 8) {
   exit;
 }
 
-// ===== DB: 直接复用你们的 db.php（最稳，不影响登录注册） =====
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
-  require_once __DIR__ . "/db.php"; // 这里应该创建 $conn，并 set_charset
 
   // 取出 token_hash + expires
   $stmt = $conn->prepare("SELECT reset_token_hash, reset_token_expires FROM users WHERE email = ? LIMIT 1");

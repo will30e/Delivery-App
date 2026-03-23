@@ -1,26 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { API_BASE, formatOrderStatus } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import DeliveryMap from '../components/DeliveryMap';
 import './Dashboard.css';
 
-
-
-const API_BASE = import.meta.env.VITE_API_BASE || '';
-
-function humanStatus (status) {
-  switch (status) {
-    case 'NEW': return 'New';
-    case 'IN_QUEUE': return 'In Queue';
-    case 'IN_TRANSIT': return 'In Transit';
-    case 'DELIVERED': return 'Delivered';
-    default: return status || '';
-  }
-}
-
 export default function Dashboard () {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -34,16 +23,16 @@ export default function Dashboard () {
   useEffect(() => {
     const load = async () => {
       try {
-        const email = localStorage.getItem('email'); // 按你的项目实际存法改
+        const email = user?.email;
 
         if (!email) {
-          console.error('No email found in localStorage');
+          console.error('No authenticated user email found');
           setError(true);
           return;
         }
 
         const res = await fetch(
-          `${API_BASE}/api/orders_summary.php?email=${encodeURIComponent(email)}`,
+          `${API_BASE}/api/orders.php?email=${encodeURIComponent(email)}`,
           { cache: 'no-store' }
         );
 
@@ -73,7 +62,7 @@ export default function Dashboard () {
     };
 
     load();
-  }, []);
+  }, [user?.email]);
 
   const stats = [
     { title: 'New Orders', value: counts.new },
@@ -158,7 +147,7 @@ export default function Dashboard () {
                     <td className="dash-table__id">{o.order_id}</td>
                     <td>{o.address}</td>
                     <td>{o.driver}</td>
-                    <td>{humanStatus(o.status)}</td>
+                    <td>{formatOrderStatus(o.status)}</td>
                     <td>{o.eta}</td>
                   </tr>
                 ))
