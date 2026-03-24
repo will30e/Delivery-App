@@ -7,6 +7,7 @@ import DashTopBar from '../components/DashTopBar';
 import DeliveryMap from '../components/DeliveryMap';
 import './Dashboard.css';
 
+
 export default function Dashboard () {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -19,6 +20,12 @@ export default function Dashboard () {
   });
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [drivers, setDrivers] = useState([]);
+  const [selectedDriver, setSelectedDriver] = useState("");
+  const [address, setAddress] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -63,6 +70,72 @@ export default function Dashboard () {
 
     load();
   }, [user?.email]);
+  const loadDrivers = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/drivers.php?status=available`);
+      const data = await res.json();
+
+      if (data.success) {
+        setDrivers(data.drivers || []);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  const generateOrderId = () => {
+    const ts = Math.floor(Date.now() / 1000);
+    const suffix = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    return `ORD${ts}${suffix}`;
+  };
+  const handleCreateOrder = async () => {
+    if (!selectedDriver) {
+      setModalError("Please select a driver.");
+      return;
+    }
+
+    if (!address.trim()) {
+      setModalError("Please enter an address.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setModalError("");
+
+      const res = await fetch(`${API_BASE}/api/orders.php`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          order_id: generateOrderId(),
+          email: user.email,
+          address: address.trim(),
+          driver: selectedDriver,
+          status: "NEW",
+          eta: "25 min",
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to create order");
+      }
+
+      setShowModal(false);
+      setAddress("");
+      setSelectedDriver("");
+
+      // 🔥 刷新数据（直接复用你的 useEffect）
+      window.location.reload();
+
+    } catch (err) {
+      setModalError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const stats = [
     { title: 'New Orders', value: counts.new },
@@ -99,9 +172,13 @@ export default function Dashboard () {
           <button
             type="button"
             className="dash-cta-btn"
-            onClick={() => alert('Placeholder: Find courier (not implemented).')}
+            onClick={async () => {
+              setModalError("");
+              await loadDrivers();
+              setShowModal(true);
+            }}
           >
-            Find a new courier
+            New Order
           </button>
         </div>
 
@@ -159,6 +236,45 @@ export default function Dashboard () {
         <section className="dash-map" aria-label="Delivery map">
           <DeliveryMap orders={orders} />
         </section>
+        {showModal && (
+          <div className="order-modal-overlay">
+            <div className="order-modal">
+              <h2>Create New Order</h2>
+
+              <label>Driver</label>
+              <select
+                value={selectedDriver}
+                onChange={(e) => setSelectedDriver(e.target.value)}
+                className="order-modal-input"
+              >
+                <option value="">-- Select driver --</option>
+                {drivers.map((d) => (
+                  <option key={d.id} value={d.name}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+
+              <label>Address</label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="order-modal-input"
+                placeholder="Enter delivery address"
+              />
+
+              {modalError && <p className="order-modal-error">{modalError}</p>}
+
+              <div className="order-modal-actions">
+                <button onClick={() => setShowModal(false)}>Cancel</button>
+                <button onClick={handleCreateOrder} disabled={submitting}>
+                  {submitting ? "Creating..." : "Create"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );
