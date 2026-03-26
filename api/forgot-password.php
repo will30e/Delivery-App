@@ -59,10 +59,20 @@ if (!$upd->execute()) {
 $upd->close();
 
 // ===== Reset link =====
-$FRONTEND_BASE = "https://cattle.cse.buffalo.edu/CSE442/2026-Spring/cse-442e/backup/frontend";
+$allowed_hosts = [
+  "cattle.cse.buffalo.edu",
+  "aptitude.cse.buffalo.edu"
+];
+
+$current_host = $_SERVER['HTTP_HOST'] ?? '';
+
+// 只允许已知 host，防止 Host Header 被乱传
+if (!in_array($current_host, $allowed_hosts, true)) {
+  $current_host = "cattle.cse.buffalo.edu"; // fallback
+}
+
+$FRONTEND_BASE = "https://" . $current_host . "/CSE442/2026-Spring/cse-442e/backup/frontend";
 $reset_url = $FRONTEND_BASE . "/#/reset-password?token=" . urlencode($token) . "&email=" . urlencode($email);
-
-
 
 
 
