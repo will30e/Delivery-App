@@ -26,6 +26,7 @@ export default function Dashboard () {
   const [address, setAddress] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [mapDrivers, setMapDrivers] = useState([]);
 
   useEffect(() => {
     const load = async () => {
@@ -70,9 +71,29 @@ export default function Dashboard () {
 
     load();
   }, [user?.email]);
+
+  useEffect(() => {
+    if (!user?.email) return;
+    const fetchMapDrivers = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/map.php?email=${encodeURIComponent(user.email)}`,
+          { cache: 'no-store' }
+        );
+        const data = await res.json();
+        if (data.success) setMapDrivers(data.drivers);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchMapDrivers();
+    const id = setInterval(fetchMapDrivers, 5000);
+    return () => clearInterval(id);
+  }, [user?.email]);
+
   const loadDrivers = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/drivers.php?status=available`);
+      const res = await fetch(`${API_BASE}/api/drivers.php?status=available`, { cache: 'no-store' });
       const data = await res.json();
 
       if (data.success) {
@@ -234,7 +255,7 @@ export default function Dashboard () {
         </section>
 
         <section className="dash-map" aria-label="Delivery map">
-          <DeliveryMap orders={orders} />
+          <DeliveryMap orders={orders} drivers={mapDrivers} />
         </section>
         {showModal && (
           <div className="order-modal-overlay">
