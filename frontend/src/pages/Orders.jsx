@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
 import { API_BASE } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
@@ -17,7 +18,8 @@ export default function Orders() {
   const [redoOrder, setRedoOrder] = useState(null);   // the order being redone
   const [redoStep, setRedoStep] = useState(0);         // 0=confirm 1=driver? 2=list 3=map 4=courier
   const [availableDrivers, setAvailableDrivers] = useState([]);
-  const [etaSeconds, setEtaSeconds] = useState(null); // null = no active countdown
+
+  const { timers, startEtaForOrder } = useEta();
 
   const fetchOrders = useCallback(async (status, driver) => {
     if (!user?.email) {
@@ -61,27 +63,6 @@ export default function Orders() {
     loadDrivers();
   }, []);
 
-  function etaColor(seconds) {
-    const mins = seconds / 60;
-    if (mins <= 10) return '#ef4444';   // red
-    if (mins <= 20) return '#eab308';   // yellow
-    return '#22c55e';                    // green
-  }
-
-  function etaDisplay(seconds) {
-    const m = Math.floor(seconds / 60);
-    const s = String(Math.floor(seconds % 60)).padStart(2, '0');
-    return `${m}:${s}`;
-  }
-
-  useEffect(() => {
-  if (etaSeconds === null) return;
-  if (etaSeconds <= 0) return;
-  const timer = setInterval(() => {
-    setEtaSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
-  }, 1000);
-  return () => clearInterval(timer);
-}, [etaSeconds]);
 
   const filtered = orders.filter((order) => {
     if (!search) return true;
@@ -177,9 +158,14 @@ export default function Orders() {
                       <td>{order.address}</td>
                       <td>{order.driver}</td>
                       <td>{order.status}</td>
-                      <td style={etaSeconds !== null ? { color: etaColor(etaSeconds), fontWeight: 700 } : {}}>
-                        {etaSeconds !== null ? etaDisplay(etaSeconds) : order.eta}
-                      </td>
+                      {(() => {
+                        const secs = etaSecondsForOrder(order, timers);
+                        return (
+                          <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                            {secs !== null ? etaDisplay(secs) : order.eta}
+                          </td>
+                        );
+                      })()}
                     </tr>
                   ))
                 )}
@@ -238,7 +224,7 @@ export default function Orders() {
                   <div className="redo-map-placeholder">
                     <div className="redo-map-spinner" />
                     <span className="redo-map-label">Locating your courier…</span>
-                    <button className="redo-modal__btn redo-modal__btn--primary" style={{ marginTop: '0.5rem' }} onClick={() => { setEtaSeconds(30 * 60); setRedoStep(4); }}>Continue</button>
+                    <button className="redo-modal__btn redo-modal__btn--primary" style={{ marginTop: '0.5rem' }} onClick={() => { startEtaForOrder(redoOrder.order_id); setRedoStep(4); }}>Continue</button>
                   </div>
                 </div>
               )}
@@ -250,9 +236,9 @@ export default function Orders() {
                     <span className="redo-courier-title">Your courier!!</span>
                     <div className="redo-courier-avatar">{redoOrder.driver?.[0] ?? '?'}</div>
                   </div>
-                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaSeconds !== null ? etaDisplay(etaSeconds) : '30:00'}</p>
+                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaDisplay(etaSecondsForOrder(redoOrder, timers) ?? 30 * 60)}</p>
                   <p className="redo-courier-sub">Start preparing to load your package for {redoOrder.driver} ......</p>
-                  <button className="redo-courier-ok" onClick={() => { if (etaSeconds === null) setEtaSeconds(30 * 60); setRedoOrder(null); }}>OK</button>
+                  <button className="redo-courier-ok" onClick={() => setRedoOrder(null)}>OK</button>
                 </div>
               )}
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
 import { API_BASE, formatOrderStatus } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
@@ -11,6 +12,7 @@ import './Dashboard.css';
 export default function Dashboard () {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { timers } = useEta();
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -246,7 +248,14 @@ export default function Dashboard () {
                     <td>{o.address}</td>
                     <td>{o.driver}</td>
                     <td>{formatOrderStatus(o.status)}</td>
-                    <td>{o.eta}</td>
+                    {(() => {
+                      const secs = etaSecondsForOrder(o, timers);
+                      return (
+                        <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                          {secs !== null ? etaDisplay(secs) : o.eta}
+                        </td>
+                      );
+                    })()}
                   </tr>
                 ))
               )}
