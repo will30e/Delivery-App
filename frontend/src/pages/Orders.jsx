@@ -14,6 +14,10 @@ export default function Orders() {
   const [statusFilter, setStatusFilter] = useState('');
   const [driverFilter, setDriverFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [redoOrder, setRedoOrder] = useState(null);   // the order being redone
+  const [redoStep, setRedoStep] = useState(0);         // 0=confirm 1=driver? 2=list 3=map 4=courier
+  const [availableDrivers, setAvailableDrivers] = useState([]);
+  const [etaSeconds, setEtaSeconds] = useState(null); // null = no active countdown
 
   const fetchOrders = useCallback(async (status, driver) => {
     if (!user?.email) {
@@ -56,6 +60,28 @@ export default function Orders() {
     };
     loadDrivers();
   }, []);
+
+  function etaColor(seconds) {
+    const mins = seconds / 60;
+    if (mins <= 10) return '#ef4444';   // red
+    if (mins <= 20) return '#eab308';   // yellow
+    return '#22c55e';                    // green
+  }
+
+  function etaDisplay(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = String(Math.floor(seconds % 60)).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  useEffect(() => {
+  if (etaSeconds === null) return;
+  if (etaSeconds <= 0) return;
+  const timer = setInterval(() => {
+    setEtaSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+  }, 1000);
+  return () => clearInterval(timer);
+}, [etaSeconds]);
 
   const filtered = orders.filter((order) => {
     if (!search) return true;
@@ -146,12 +172,14 @@ export default function Orders() {
                   </tr>
                 ) : (
                   filtered.map((order) => (
-                    <tr key={order.order_id}>
+                    <tr key={order.order_id} onClick={() => { setRedoOrder(order); setRedoStep(0); }} style={{ cursor: 'pointer' }}>
                       <td className="orders-table__id">{order.order_id}</td>
                       <td>{order.address}</td>
                       <td>{order.driver}</td>
                       <td>{order.status}</td>
-                      <td>{order.eta}</td>
+                      <td style={etaSeconds !== null ? { color: etaColor(etaSeconds), fontWeight: 700 } : {}}>
+                        {etaSeconds !== null ? etaDisplay(etaSeconds) : order.eta}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -159,6 +187,78 @@ export default function Orders() {
             </table>
           </div>
         </div>
+        {redoOrder && (
+          <div className="redo-overlay" onClick={() => setRedoOrder(null)}>
+            <div className="redo-modal" onClick={(e) => e.stopPropagation()}>
+
+              {/* Step 0 — Confirm redo */}
+              {redoStep === 0 && (
+                <div className="redo-modal__inner">
+                  <p className="redo-modal__question">Are you sure you want to redo this order?</p>
+                  <button className="redo-modal__btn redo-modal__btn--primary" onClick={() => setRedoStep(1)}>Yes</button>
+                  <button className="redo-modal__btn redo-modal__btn--secondary" onClick={() => setRedoOrder(null)}>Go Back</button>
+                </div>
+              )}
+
+              {/* Step 1 — Same or new driver */}
+              {redoStep === 1 && (
+                <div className="redo-modal__inner">
+                  <p className="redo-modal__question">Find a new courier for package or use the same?</p>
+                  <button className="redo-modal__btn redo-modal__btn--primary" onClick={() => setRedoStep(3)}>Same</button>
+                  <button className="redo-modal__btn redo-modal__btn--secondary" onClick={() => {
+                    setAvailableDrivers(drivers.length ? drivers.slice(0, 3) : [{ id: 1, name: 'Jacob Frey' }, { id: 2, name: 'Jacob Frey' }, { id: 3, name: 'Jacob Frey' }]);
+                    setRedoStep(2);
+                  }}>New Driver</button>
+                </div>
+              )}
+
+              {/* Step 2 — Driver list */}
+              {redoStep === 2 && (
+                <div className="redo-modal__inner redo-modal__inner--list">
+                  <div className="redo-driver-banner">
+                    <span className="redo-driver-banner__dot" />
+                    Found couriers in your area!
+                  </div>
+                  {availableDrivers.map((d) => (
+                    <div key={d.id} className="redo-driver-card" onClick={() => setRedoStep(3)}>
+                      <div className="redo-driver-card__avatar">{d.name?.[0] ?? '?'}</div>
+                      <div className="redo-driver-card__info">
+                        <span className="redo-driver-card__name">{d.name}</span>
+                        <span className="redo-driver-card__status">Available</span>
+                      </div>
+                      <button className="redo-driver-card__dismiss" onClick={(e) => { e.stopPropagation(); setAvailableDrivers(prev => prev.filter(x => x.id !== d.id)); }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Step 3 — Map / locating */}
+              {redoStep === 3 && (
+                <div className="redo-modal__inner redo-modal__inner--map">
+                  <div className="redo-map-placeholder">
+                    <div className="redo-map-spinner" />
+                    <span className="redo-map-label">Locating your courier…</span>
+                    <button className="redo-modal__btn redo-modal__btn--primary" style={{ marginTop: '0.5rem' }} onClick={() => { setEtaSeconds(30 * 60); setRedoStep(4); }}>Continue</button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4 — Courier confirmed */}
+              {redoStep === 4 && (
+                <div className="redo-modal__inner redo-modal__inner--courier">
+                  <div className="redo-courier-header">
+                    <span className="redo-courier-title">Your courier!!</span>
+                    <div className="redo-courier-avatar">{redoOrder.driver?.[0] ?? '?'}</div>
+                  </div>
+                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaSeconds !== null ? etaDisplay(etaSeconds) : '30:00'}</p>
+                  <p className="redo-courier-sub">Start preparing to load your package for {redoOrder.driver} ......</p>
+                  <button className="redo-courier-ok" onClick={() => { if (etaSeconds === null) setEtaSeconds(30 * 60); setRedoOrder(null); }}>OK</button>
+                </div>
+              )}
+
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

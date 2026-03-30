@@ -165,3 +165,244 @@
   }
 }
 
+.redo-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: redo-fadeIn 0.18s ease;
+}
+ 
+@keyframes redo-fadeIn { from { opacity: 0 } to { opacity: 1 } }
+ 
+.redo-modal {
+  background: #fff;
+  border-radius: 24px;
+  width: 320px;
+  max-width: 92vw;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  animation: redo-slideUp 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+ 
+@keyframes redo-slideUp {
+  from { transform: translateY(30px); opacity: 0 }
+  to   { transform: translateY(0);    opacity: 1 }
+}
+ 
+.redo-modal__inner {
+  padding: 2rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+ 
+.redo-modal__inner--list {
+  padding: 1.25rem 1.25rem 1.5rem;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+ 
+.redo-modal__inner--map {
+  padding: 0;
+}
+ 
+.redo-modal__inner--courier {
+  background: #3b82f6;
+  padding: 1.75rem;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+ 
+.redo-modal__question {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #111;
+  text-align: center;
+  line-height: 1.45;
+  margin: 0 0 0.25rem;
+}
+ 
+.redo-modal__btn {
+  width: 160px;
+  padding: 0.7rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.redo-modal__btn:active { transform: scale(0.97); }
+ 
+.redo-modal__btn--primary  { background: #3b82f6; color: #fff; }
+.redo-modal__btn--primary:hover { opacity: 0.88; }
+ 
+.redo-modal__btn--secondary { background: #e5e7eb; color: #374151; }
+.redo-modal__btn--secondary:hover { background: #d1d5db; }
+ 
+/* Driver list banner */
+.redo-driver-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+  margin-bottom: 0.25rem;
+}
+ 
+.redo-driver-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+  animation: redo-pulse 1.4s ease-in-out infinite;
+  box-shadow: 0 0 0 3px #bbf7d0;
+}
+ 
+@keyframes redo-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px #bbf7d0; }
+  50%       { box-shadow: 0 0 0 6px #dcfce7; }
+}
+ 
+/* Driver card */
+.redo-driver-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+.redo-driver-card:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.12);
+}
+ 
+.redo-driver-card__avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e0e7ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+.redo-driver-card__avatar img { width: 100%; height: 100%; object-fit: cover; }
+ 
+.redo-driver-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+}
+ 
+.redo-driver-card__name   { font-size: 0.95rem; font-weight: 700; color: #111; }
+ 
+.redo-driver-card__status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #16a34a;
+  background: #dcfce7;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  display: inline-block;
+  width: fit-content;
+}
+ 
+.redo-driver-card__dismiss {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0.2rem;
+  line-height: 1;
+  transition: color 0.15s;
+}
+.redo-driver-card__dismiss:hover { color: #ef4444; }
+ 
+/* Map step */
+.redo-map-placeholder {
+  width: 100%;
+  height: 260px;
+  background: #e8f0f7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+ 
+.redo-map-spinner {
+  width: 52px;
+  height: 52px;
+  border: 4px solid #bfdbfe;
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: redo-spin 0.9s linear infinite;
+}
+@keyframes redo-spin { to { transform: rotate(360deg); } }
+ 
+.redo-map-label { font-size: 0.9rem; font-weight: 600; color: #374151; }
+ 
+/* Courier found */
+.redo-courier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+ 
+.redo-courier-title  { font-size: 1.35rem; font-weight: 800; color: #fff; }
+ 
+.redo-courier-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #1d4ed8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fff;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+ 
+.redo-courier-eta  { font-size: 0.9rem; font-weight: 500; color: rgba(255,255,255,0.9); margin: 0; }
+.redo-courier-sub  { font-size: 1.05rem; font-weight: 700; color: #fff; margin: 0.25rem 0 0.75rem; line-height: 1.4; }
+ 
+.redo-courier-ok {
+  align-self: flex-end;
+  background: #fff;
+  color: #1d4ed8;
+  font-size: 1rem;
+  font-weight: 800;
+  border: none;
+  border-radius: 999px;
+  padding: 0.6rem 2.25rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.redo-courier-ok:hover { opacity: 0.88; }
