@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   MapContainer,
   TileLayer,
   Marker,
+  Polyline,
   Popup,
   Tooltip,
   useMap
@@ -17,6 +18,8 @@ L.Icon.Default.mergeOptions({
   iconUrl: new URL('leaflet/dist/images/marker-icon.png', import.meta.url).href,
   shadowUrl: new URL('leaflet/dist/images/marker-shadow.png', import.meta.url).href,
 });
+
+const ROUTE_COLORS = ['#2196F3', '#E91E63', '#4CAF50', '#FF9800', '#9C27B0', '#00BCD4'];
 
 function FitBounds ({ userLocation, orders }) {
   const map = useMap();
@@ -161,6 +164,37 @@ export default function DeliveryMap ({ orders, drivers = [] }) {
                 </Popup>
               </Marker>
             ))
+          }
+
+          {drivers
+            .filter(d => d.active_order && d.active_order.latitude != null && d.active_order.longitude != null)
+            .map((d, i) => {
+              const dest = d.active_order;
+              const hasDriverPos = d.lat != null && d.lng != null;
+              const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
+              const matchingOrder = orders.find(o => o.order_id === dest.order_id);
+              return (
+                <Fragment key={`route-${d.id}`}>
+                  <Marker position={[dest.latitude, dest.longitude]}>
+                    <Popup>
+                      <div>
+                        <div><strong>Order ID:</strong> {dest.order_id}</div>
+                        <div><strong>Address:</strong> {dest.address}</div>
+                        <div><strong>Status:</strong> {formatOrderStatus(dest.order_status)}</div>
+                        <div><strong>Driver:</strong> {d.name}</div>
+                        <div><strong>ETA:</strong> {matchingOrder?.eta || 'N/A'}</div>
+                      </div>
+                    </Popup>
+                  </Marker>
+                  {hasDriverPos && (
+                    <Polyline
+                      positions={[[d.lat, d.lng], [dest.latitude, dest.longitude]]}
+                      pathOptions={{ color, weight: 4, opacity: 0.8 }}
+                    />
+                  )}
+                </Fragment>
+              );
+            })
           }
         </MapContainer>
       </div>
