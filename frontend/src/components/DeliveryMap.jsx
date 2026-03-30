@@ -44,7 +44,7 @@ function FitBounds ({ userLocation, orders }) {
   return null;
 }
 
-export default function DeliveryMap ({ orders }) {
+export default function DeliveryMap ({ orders, drivers = [] }) {
   const [userLocation, setUserLocation] = useState(null);
   const [geoError, setGeoError] = useState('');
 
@@ -83,7 +83,9 @@ export default function DeliveryMap ({ orders }) {
     ? [userLocation.lat, userLocation.lng]
     : deliveryOrders.length > 0
       ? [Number(deliveryOrders[0].latitude), Number(deliveryOrders[0].longitude)]
-      : [42.8864, -78.8784]; // Buffalo fallback
+      : drivers.length > 0 && drivers[0].lat != null
+        ? [drivers[0].lat, drivers[0].lng]
+        : [42.8864, -78.8784]; // Buffalo fallback
 
   return (
     <div>
@@ -139,6 +141,27 @@ export default function DeliveryMap ({ orders }) {
               </Popup>
             </Marker>
           ))}
+
+          {drivers
+            .filter(d => d.lat != null && d.lng != null)
+            .map(d => (
+              <Marker key={`driver-${d.id}`} position={[d.lat, d.lng]}>
+                <Popup>
+                  <div>
+                    <div><strong>{d.name}</strong></div>
+                    <div><strong>Status:</strong> {d.status}</div>
+                    {d.active_order && (
+                      <>
+                        <div><strong>Order:</strong> {d.active_order.order_id}</div>
+                        <div><strong>Destination:</strong> {d.active_order.address}</div>
+                        <div><strong>Order Status:</strong> {formatOrderStatus(d.active_order.order_status)}</div>
+                      </>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            ))
+          }
         </MapContainer>
       </div>
     </div>
