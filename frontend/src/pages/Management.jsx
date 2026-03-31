@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
 import { API_BASE } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
@@ -52,6 +53,7 @@ function getInitial(name) {
 
 export default function Management() {
   const { user } = useAuth();
+  const { timers } = useEta();
   const scrollerRef = useRef(null);
   const modalRef = useRef(null);
 
@@ -145,6 +147,7 @@ export default function Management() {
             pickUp: o.address || '',
             status: o.status || '',
             eta: o.eta || '',
+            eta_started_at: o.eta_started_at || 0,
           }))
         );
       } else {
@@ -582,12 +585,20 @@ export default function Management() {
                         </div>
                       </div>
 
-                      {d.eta && (
-                        <div className="mgmt-meta-item">
-                          <div className="mgmt-meta-icon">&#x1F552;</div>
-                          <div className="mgmt-meta-val">{d.eta}</div>
-                        </div>
-                      )}
+                      {(() => {
+                        const secs = etaSecondsForOrder(d, timers);
+                        return (d.eta || secs !== null) ? (
+                          <div className="mgmt-meta-item">
+                            <div className="mgmt-meta-icon">&#x1F552;</div>
+                            <div
+                              className="mgmt-meta-val"
+                              style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}
+                            >
+                              {secs !== null ? etaDisplay(secs) : d.eta}
+                            </div>
+                          </div>
+                        ) : null;
+                      })()}
                     </div>
                   </div>
                 ))

@@ -31,7 +31,7 @@ if ($method === 'GET') {
         }
     }
 
-    $sql = "SELECT o.id, o.order_id, o.address, o.driver, o.status, o.eta, o.dest_lat, o.dest_lng FROM orders o";
+    $sql = "SELECT o.id, o.order_id, o.address, o.driver, o.status, o.eta, o.eta_started_at, o.dest_lat, o.dest_lng FROM orders o";
     $where = [];
     $types = "";
     $params = [];
@@ -107,13 +107,14 @@ if ($method === 'GET') {
         }
 
         $orders[] = [
-            "order_id"  => $row["order_id"],
-            "address"   => $row["address"],
-            "driver"    => $row["driver"],
-            "status"    => $row["status"],
-            "eta"       => $row["eta"],
-            "latitude"  => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
-            "longitude" => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null
+            "order_id"      => $row["order_id"],
+            "address"       => $row["address"],
+            "driver"        => $row["driver"],
+            "status"        => $row["status"],
+            "eta"           => $row["eta"],
+            "eta_started_at" => (int)$row["eta_started_at"],
+            "latitude"      => $row["dest_lat"] !== null ? (float)$row["dest_lat"] : null,
+            "longitude"     => $row["dest_lng"] !== null ? (float)$row["dest_lng"] : null
         ];
     }
 
@@ -208,8 +209,8 @@ if ($method === 'POST') {
         }
 
         $stmt = $conn->prepare(
-            "INSERT INTO orders (order_id, user_id, address, driver, status, eta, dest_lat, dest_lng)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO orders (order_id, user_id, address, driver, status, eta, eta_started_at, dest_lat, dest_lng)
+             VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, ?)"
         );
         if (!$stmt) {
             throw new Exception("Prepare failed: " . $conn->error);

@@ -1,5 +1,6 @@
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { EtaProvider } from './context/EtaContext';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import Landing from './pages/Landing';
@@ -15,6 +16,7 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
+        <EtaProvider>
         <Navbar />
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -47,6 +49,7 @@ export default function App() {
             }
           />
         </Routes>
+        </EtaProvider>
       </AuthProvider>
     </Router>
   );
