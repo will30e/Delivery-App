@@ -63,10 +63,14 @@ if ($method === 'PATCH') {
     }
 
     $driverId = $data["id"] ?? null;
-    $action = trim($data["action"] ?? "");
+    $newStatus = strtolower(trim($data["status"] ?? ""));
 
-    if (!$driverId || $action === "") {
+    if (!$driverId || $newStatus === "") {
         respond(400, ["success" => false, "error" => "Missing required fields"]);
+    }
+
+    if (!in_array($newStatus, ['available', 'busy', 'offline'])) {
+        respond(400, ["success" => false, "error" => "Invalid status"]);
     }
 
     $conn->begin_transaction();
@@ -97,71 +101,64 @@ if ($method === 'PATCH') {
         $driverName = $driver["name"];
         $currentStatus = strtolower($driver["status"]);
 
-        if ($action === "set_offline") {
-            if ($currentStatus !== "available") {
+        if ($currentStatus === $newStatus) {
+            $conn->rollback();
+            respond(200, [
+                "success" => true,
+                "message" => "Driver status unchanged",
+                "driver" => [
+                    "id" => $driverId,
+                    "status" => $currentStatus
+                ]
+            ]);
+        }
+
+        if ($currentStatus === "busy" && $newStatus !== "busy") {
+            $check = $conn->prepare(
+                "SELECT COUNT(*) AS cnt
+                 FROM orders
+                 WHERE driver = ?
+                   AND status <> 'DELIVERED'"
+            );
+            if (!$check) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $check->bind_param("s", $driverName);
+            $check->execute();
+            $checkResult = $check->get_result();
+            $row = $checkResult->fetch_assoc();
+            $activeCount = (int) $row["cnt"];
+            $check->close();
+
+            if ($activeCount > 0) {
                 $conn->rollback();
                 respond(409, [
                     "success" => false,
-                    "error" => "Only available drivers can be set offline"
+                    "error" => "Driver still has active orders"
                 ]);
             }
-
-            $update = $conn->prepare("UPDATE drivers SET status = 'offline' WHERE id = ?");
-            if (!$update) {
-                throw new Exception("Prepare failed: " . $conn->error);
-            }
-
-            $update->bind_param("i", $driverId);
-            $update->execute();
-            $update->close();
-
-            $conn->commit();
-            respond(200, ["success" => true, "message" => "Driver set to offline"]);
         }
 
-        if ($action === "set_available") {
-            if ($currentStatus === "busy") {
-                $check = $conn->prepare(
-                    "SELECT COUNT(*) AS cnt
-                     FROM orders
-                     WHERE driver = ?
-                       AND status <> 'DELIVERED'"
-                );
-                if (!$check) {
-                    throw new Exception("Prepare failed: " . $conn->error);
-                }
-
-                $check->bind_param("s", $driverName);
-                $check->execute();
-                $checkResult = $check->get_result();
-                $row = $checkResult->fetch_assoc();
-                $activeCount = (int)$row["cnt"];
-                $check->close();
-
-                if ($activeCount > 0) {
-                    $conn->rollback();
-                    respond(409, [
-                        "success" => false,
-                        "error" => "Driver still has active orders"
-                    ]);
-                }
-            }
-
-            $update = $conn->prepare("UPDATE drivers SET status = 'available' WHERE id = ?");
-            if (!$update) {
-                throw new Exception("Prepare failed: " . $conn->error);
-            }
-
-            $update->bind_param("i", $driverId);
-            $update->execute();
-            $update->close();
-
-            $conn->commit();
-            respond(200, ["success" => true, "message" => "Driver set to available"]);
+        $update = $conn->prepare("UPDATE drivers SET status = ? WHERE id = ?");
+        if (!$update) {
+            throw new Exception("Prepare failed: " . $conn->error);
         }
 
-        $conn->rollback();
-        respond(400, ["success" => false, "error" => "Invalid action"]);
+        $update->bind_param("si", $newStatus, $driverId);
+        $update->execute();
+        $update->close();
+
+        $conn->commit();
+        respond(200, [
+            "success" => true,
+            "message" => "Driver status updated",
+            "driver" => [
+                "id" => $driverId,
+                "status" => $newStatus
+            ]
+        ]);
+
     } catch (Exception $e) {
         $conn->rollback();
         respond(500, ["success" => false, "error" => "Failed to update driver status"]);
