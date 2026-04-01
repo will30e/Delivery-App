@@ -49,7 +49,7 @@ export default function ResetPassword () {
 
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/backup/api/reset-password.php`, {
+      const res = await fetch(`${API_BASE}/api/reset-password.php`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, token, new_password: pw1 }),
