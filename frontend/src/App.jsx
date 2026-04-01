@@ -11,7 +11,7 @@ import Confirm from './pages/Confirm';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
 import Management from './pages/Management';
-import Resetpassword from './pages/Resetpassword';
+import Resetpassword from './pages/ResetPassword';
 
 export default function App () {
   return (
@@ -25,7 +25,7 @@ export default function App () {
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/confirm" element={<Confirm />} />
-            <Route path="/reset-password" element={<Resetpassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route
               path="/dashboard"
               element={
