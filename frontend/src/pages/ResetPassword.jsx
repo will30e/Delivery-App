@@ -5,7 +5,7 @@ import "./AuthForms.css";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
-export default function ResetPassword () {
+export default function Resetpassword () {
   const [params] = useSearchParams();
   const navigate = useNavigate();
 
