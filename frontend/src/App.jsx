@@ -11,6 +11,7 @@ import Confirm from './pages/Confirm';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
 import Management from './pages/Management';
+import ResetPassword from './pages/Resetpassword';
 
 export default function App () {
   return (
