@@ -2,8 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import "./AuthForms.css";
-
-const API_BASE = import.meta.env.VITE_API_BASE || "";
+import { API_BASE } from '../config';
 
 export default function ResetPassword () {
   const [params] = useSearchParams();
