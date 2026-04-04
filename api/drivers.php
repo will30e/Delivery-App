@@ -1,53 +1,171 @@
 <?php
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
+require_once __DIR__ . '/bootstrap.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
+$method = $_SERVER['REQUEST_METHOD'];
 
-$host = "localhost";
-$db   = "cse442_2026_spring_team_e_db";
-$user = "sliu224";
-$pass = "50573862";
+if ($method === 'GET') {
+    $status = trim($_GET["status"] ?? "");
 
-$conn = new mysqli($host, $user, $pass, $db);
+    if ($status !== "") {
+        $status = strtolower($status);
 
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode(["success" => false, "error" => "DB connection failed"]);
-    exit;
-}
+        if (!in_array($status, ['available', 'busy', 'offline'])) {
+            respond(400, [
+                "success" => false,
+                "error" => "Invalid status filter"
+            ]);
+        }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    echo json_encode(["success" => false, "error" => "Method not allowed"]);
+        $stmt = $conn->prepare(
+            "SELECT id, name, status, phone, address
+             FROM drivers
+             WHERE status = ?
+             ORDER BY name ASC"
+        );
+        if (!$stmt) {
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
+        }
+
+        $stmt->bind_param("s", $status);
+    } else {
+        $stmt = $conn->prepare(
+            "SELECT id, name, status, phone, address
+             FROM drivers
+             ORDER BY name ASC"
+        );
+        if (!$stmt) {
+            respond(500, ["success" => false, "error" => "Prepare failed"]);
+        }
+    }
+
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    $drivers = [];
+    while ($row = $result->fetch_assoc()) {
+        $drivers[] = $row;
+    }
+
+    $stmt->close();
     $conn->close();
-    exit;
+
+    respond(200, [
+        "success" => true,
+        "drivers" => $drivers
+    ]);
 }
 
-$status = $_GET["status"] ?? "";
+if ($method === 'PATCH') {
+    $data = json_decode(file_get_contents("php://input"), true);
 
-if ($status !== "") {
-    $stmt = $conn->prepare("SELECT id, name, status, phone, address FROM drivers WHERE status = ? ORDER BY name ASC");
-    $stmt->bind_param("s", $status);
-} else {
-    $stmt = $conn->prepare("SELECT id, name, status, phone, address FROM drivers ORDER BY name ASC");
+    if (!is_array($data)) {
+        respond(400, ["success" => false, "error" => "Invalid JSON body"]);
+    }
+
+    $driverId = $data["id"] ?? null;
+    $newStatus = strtolower(trim($data["status"] ?? ""));
+
+    if (!$driverId || $newStatus === "") {
+        respond(400, ["success" => false, "error" => "Missing required fields"]);
+    }
+
+    if (!in_array($newStatus, ['available', 'busy', 'offline'])) {
+        respond(400, ["success" => false, "error" => "Invalid status"]);
+    }
+
+    $conn->begin_transaction();
+
+    try {
+        $stmt = $conn->prepare(
+            "SELECT id, name, status
+             FROM drivers
+             WHERE id = ?"
+        );
+        if (!$stmt) {
+            throw new Exception("Prepare failed: " . $conn->error);
+        }
+
+        $stmt->bind_param("i", $driverId);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($result->num_rows === 0) {
+            $stmt->close();
+            $conn->rollback();
+            respond(404, ["success" => false, "error" => "Driver not found"]);
+        }
+
+        $driver = $result->fetch_assoc();
+        $stmt->close();
+
+        $driverName = $driver["name"];
+        $currentStatus = strtolower($driver["status"]);
+
+        if ($currentStatus === $newStatus) {
+            $conn->rollback();
+            respond(200, [
+                "success" => true,
+                "message" => "Driver status unchanged",
+                "driver" => [
+                    "id" => $driverId,
+                    "status" => $currentStatus
+                ]
+            ]);
+        }
+
+        if ($currentStatus === "busy" && $newStatus !== "busy") {
+            $check = $conn->prepare(
+                "SELECT COUNT(*) AS cnt
+                 FROM orders
+                 WHERE driver = ?
+                   AND status <> 'DELIVERED'"
+            );
+            if (!$check) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+
+            $check->bind_param("s", $driverName);
+            $check->execute();
+            $checkResult = $check->get_result();
+            $row = $checkResult->fetch_assoc();
+            $activeCount = (int) $row["cnt"];
+            $check->close();
+
+            if ($activeCount > 0) {
+                $conn->rollback();
+                respond(409, [
+                    "success" => false,
+                    "error" => "Driver still has active orders"
+                ]);
+            }
+        }
+
+        $update = $conn->prepare("UPDATE drivers SET status = ? WHERE id = ?");
+        if (!$update) {
+            throw new Exception("Prepare failed: " . $conn->error);
+        }
+
+        $update->bind_param("si", $newStatus, $driverId);
+        $update->execute();
+        $update->close();
+
+        $conn->commit();
+        respond(200, [
+            "success" => true,
+            "message" => "Driver status updated",
+            "driver" => [
+                "id" => $driverId,
+                "status" => $newStatus
+            ]
+        ]);
+
+    } catch (Exception $e) {
+        $conn->rollback();
+        respond(500, ["success" => false, "error" => "Failed to update driver status"]);
+    }
 }
 
-$stmt->execute();
-$result = $stmt->get_result();
-
-$drivers = [];
-while ($row = $result->fetch_assoc()) {
-    $drivers[] = $row;
-}
-
-$stmt->close();
 $conn->close();
 
-echo json_encode(["success" => true, "drivers" => $drivers]);
+respond(405, ["success" => false, "error" => "Method not allowed"]);
 ?>

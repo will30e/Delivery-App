@@ -1,41 +1,71 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
+import { API_BASE } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
-
-const API_BASE = import.meta.env.VITE_API_BASE || import.meta.env.BASE_URL.replace(/\/$/, '');
+const STATUSES = ['New', 'In Transit', 'Delivered', 'Cancelled'];
 
 export default function Orders() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
+  const [drivers, setDrivers] = useState([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [driverFilter, setDriverFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [redoOrder, setRedoOrder] = useState(null);   // the order being redone
+  const [redoStep, setRedoStep] = useState(0);         // 0=confirm 1=driver? 2=list 3=map 4=courier
+  const [availableDrivers, setAvailableDrivers] = useState([]);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      if (!user?.email) {
-        setLoading(false);
-        return;
+  const { timers, startEtaForOrder } = useEta();
+
+  const fetchOrders = useCallback(async (status, driver) => {
+    if (!user?.email) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ email: user.email });
+      if (status) params.set('status', status);
+      if (driver) params.set('driver', driver);
+
+      const res = await fetch(`${API_BASE}/api/orders.php?${params}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+      } else {
+        setOrders([]);
       }
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/orders.php?email=${encodeURIComponent(user.email)}`
-        );
-        const data = await res.json();
-        if (data.success && Array.isArray(data.orders)) {
-          setOrders(data.orders);
-        }
-      } catch {
-        // Silently fail — table will show empty
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchOrders();
+    } catch {
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
+  useEffect(() => {
+    fetchOrders(statusFilter, driverFilter);
+  }, [fetchOrders, statusFilter, driverFilter]);
+
+  useEffect(() => {
+    const loadDrivers = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/drivers.php`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.drivers)) {
+          setDrivers(data.drivers);
+        }
+      } catch { /* ignore */ }
+    };
+    loadDrivers();
+  }, []);
+
+
   const filtered = orders.filter((order) => {
+    if (!search) return true;
     const term = search.toLowerCase();
     return (
       order.order_id.toLowerCase().includes(term) ||
@@ -68,6 +98,31 @@ export default function Orders() {
           />
         </div>
 
+        {/* Filters */}
+        <div className="orders-filters">
+          <select
+            className="orders-filters__select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="">All Statuses</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+
+          <select
+            className="orders-filters__select"
+            value={driverFilter}
+            onChange={(e) => setDriverFilter(e.target.value)}
+          >
+            <option value="">All Drivers</option>
+            {drivers.map((d) => (
+              <option key={d.id} value={d.name}>{d.name}</option>
+            ))}
+          </select>
+        </div>
+
         {/* Order History Table */}
         <div className="orders-content">
           <h1 className="orders-content__title">Order History</h1>
@@ -93,17 +148,24 @@ export default function Orders() {
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="orders-table__empty">
-                      No orders found.
+                      No deliveries with this status.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((order) => (
-                    <tr key={order.order_id}>
+                    <tr key={order.order_id} onClick={() => { setRedoOrder(order); setRedoStep(0); }} style={{ cursor: 'pointer' }}>
                       <td className="orders-table__id">{order.order_id}</td>
                       <td>{order.address}</td>
                       <td>{order.driver}</td>
                       <td>{order.status}</td>
-                      <td>{order.eta}</td>
+                      {(() => {
+                        const secs = etaSecondsForOrder(order, timers);
+                        return (
+                          <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                            {secs !== null ? etaDisplay(secs) : order.eta}
+                          </td>
+                        );
+                      })()}
                     </tr>
                   ))
                 )}
@@ -111,6 +173,78 @@ export default function Orders() {
             </table>
           </div>
         </div>
+        {redoOrder && (
+          <div className="redo-overlay" onClick={() => setRedoOrder(null)}>
+            <div className="redo-modal" onClick={(e) => e.stopPropagation()}>
+
+              {/* Step 0 — Confirm redo */}
+              {redoStep === 0 && (
+                <div className="redo-modal__inner">
+                  <p className="redo-modal__question">Are you sure you want to redo this order?</p>
+                  <button className="redo-modal__btn redo-modal__btn--primary" onClick={() => setRedoStep(1)}>Yes</button>
+                  <button className="redo-modal__btn redo-modal__btn--secondary" onClick={() => setRedoOrder(null)}>Go Back</button>
+                </div>
+              )}
+
+              {/* Step 1 — Same or new driver */}
+              {redoStep === 1 && (
+                <div className="redo-modal__inner">
+                  <p className="redo-modal__question">Find a new courier for package or use the same?</p>
+                  <button className="redo-modal__btn redo-modal__btn--primary" onClick={() => setRedoStep(3)}>Same</button>
+                  <button className="redo-modal__btn redo-modal__btn--secondary" onClick={() => {
+                    setAvailableDrivers(drivers.length ? drivers.slice(0, 3) : [{ id: 1, name: 'Jacob Frey' }, { id: 2, name: 'Jacob Frey' }, { id: 3, name: 'Jacob Frey' }]);
+                    setRedoStep(2);
+                  }}>New Driver</button>
+                </div>
+              )}
+
+              {/* Step 2 — Driver list */}
+              {redoStep === 2 && (
+                <div className="redo-modal__inner redo-modal__inner--list">
+                  <div className="redo-driver-banner">
+                    <span className="redo-driver-banner__dot" />
+                    Found couriers in your area!
+                  </div>
+                  {availableDrivers.map((d) => (
+                    <div key={d.id} className="redo-driver-card" onClick={() => setRedoStep(3)}>
+                      <div className="redo-driver-card__avatar">{d.name?.[0] ?? '?'}</div>
+                      <div className="redo-driver-card__info">
+                        <span className="redo-driver-card__name">{d.name}</span>
+                        <span className="redo-driver-card__status">Available</span>
+                      </div>
+                      <button className="redo-driver-card__dismiss" onClick={(e) => { e.stopPropagation(); setAvailableDrivers(prev => prev.filter(x => x.id !== d.id)); }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Step 3 — Map / locating */}
+              {redoStep === 3 && (
+                <div className="redo-modal__inner redo-modal__inner--map">
+                  <div className="redo-map-placeholder">
+                    <div className="redo-map-spinner" />
+                    <span className="redo-map-label">Locating your courier…</span>
+                    <button className="redo-modal__btn redo-modal__btn--primary" style={{ marginTop: '0.5rem' }} onClick={() => { startEtaForOrder(redoOrder.order_id); setRedoStep(4); }}>Continue</button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4 — Courier confirmed */}
+              {redoStep === 4 && (
+                <div className="redo-modal__inner redo-modal__inner--courier">
+                  <div className="redo-courier-header">
+                    <span className="redo-courier-title">Your courier!!</span>
+                    <div className="redo-courier-avatar">{redoOrder.driver?.[0] ?? '?'}</div>
+                  </div>
+                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaDisplay(etaSecondsForOrder(redoOrder, timers) ?? 30 * 60)}</p>
+                  <p className="redo-courier-sub">Start preparing to load your package for {redoOrder.driver} ......</p>
+                  <button className="redo-courier-ok" onClick={() => setRedoOrder(null)}>OK</button>
+                </div>
+              )}
+
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

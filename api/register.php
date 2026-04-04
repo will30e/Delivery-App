@@ -1,18 +1,5 @@
 <?php
-header("Content-Type: application/json");
-
-$DB_HOST = "localhost";
-$DB_USER = "sliu224";
-$DB_PASS = "50573862";
-$DB_NAME = "cse442_2026_spring_team_e_db";
-
-$conn = new mysqli($DB_HOST, $DB_USER, $DB_PASS, $DB_NAME);
-
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode(["error" => "DB connection failed"]);
-    exit;
-}
+require_once __DIR__ . '/bootstrap.php';
 
 $data = json_decode(file_get_contents("php://input"), true);
 
@@ -57,9 +44,9 @@ try {
     }
 
     $testOrders = [
-        ["ORD" . time() . "A", $user_id, "145 Maple Rd, Buffalo NY", "Driver_Alex", "pending", "25 min"],
-        ["ORD" . time() . "B", $user_id, "220 Niagara St, Buffalo NY", "Driver_Jason", "assigned", "18 min"],
-        ["ORD" . time() . "C", $user_id, "18 W Ferry St, Buffalo NY", "Driver_Sam", "delivering", "10 min"]
+        ["ORD" . time() . "A", $user_id, "145 Maple Rd, Buffalo NY", "", "NEW", "25 min"],
+        ["ORD" . time() . "B", $user_id, "220 Niagara St, Buffalo NY", "", "IN_QUEUE", "18 min"],
+        ["ORD" . time() . "C", $user_id, "18 W Ferry St, Buffalo NY", "", "IN_TRANSIT", "10 min"]
     ];
 
     foreach ($testOrders as $order) {
