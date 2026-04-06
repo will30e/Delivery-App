@@ -406,3 +406,12 @@
   transition: opacity 0.15s;
 }
 .redo-courier-ok:hover { opacity: 0.88; }
+
+@keyframes eta-flash {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0.3;
+  }
+}
