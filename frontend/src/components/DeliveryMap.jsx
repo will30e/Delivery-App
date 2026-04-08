@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, useRef } from 'react';
 import {
   MapContainer,
   TileLayer,
@@ -47,9 +47,38 @@ function FitBounds ({ userLocation, orders }) {
   return null;
 }
 
-export default function DeliveryMap ({ orders, drivers = [] }) {
+function SelectedOrderController ({ selectedOrder, markerRefs }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!selectedOrder || selectedOrder.latitude == null || selectedOrder.longitude == null) {
+      return;
+    }
+
+    const lat = Number(selectedOrder.latitude);
+    const lng = Number(selectedOrder.longitude);
+
+    map.setView([lat, lng], 15, { animate: true });
+
+    const marker = markerRefs.current[selectedOrder.order_id];
+    if (marker?.openPopup) {
+      marker.openPopup();
+    }
+  }, [map, markerRefs, selectedOrder]);
+
+  return null;
+}
+
+export default function DeliveryMap({
+  orders = [],
+  drivers = [],
+  selectedOrder = null,
+  selectionMessage = '',
+}) {
+
   const [userLocation, setUserLocation] = useState(null);
   const [geoError, setGeoError] = useState('');
+  const markerRefs = useRef({});
 
   useEffect(() => {
     if (!navigator.geolocation) {
@@ -91,113 +120,132 @@ export default function DeliveryMap ({ orders, drivers = [] }) {
         : [42.8864, -78.8784]; // Buffalo fallback
 
   return (
-    <div>
-      {geoError && (
-        <div className="dash-error" style={{ marginBottom: '12px' }}>
-          {geoError}
-        </div>
-      )}
-
-      {deliveryOrders.length === 0 && (
-        <div className="dash-error" style={{ marginBottom: '12px' }}>
-          No active deliveries found.
-        </div>
-      )}
-
-      <div className="delivery-map-frame">
-        <MapContainer
-          center={defaultCenter}
-          zoom={13}
-          style={{ height: '100%', width: '100%' }}
-        >
-          <TileLayer
-            attribution='&copy; OpenStreetMap contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-
-          <FitBounds userLocation={userLocation} orders={deliveryOrders} />
-
-          {userLocation && (
-            <Marker position={[userLocation.lat, userLocation.lng]}>
-              <Tooltip>Your Location</Tooltip>
-              <Popup>
-                <div>
-                  <strong>Your Location</strong>
-                </div>
-              </Popup>
-            </Marker>
-          )}
-
-          {deliveryOrders.map((o) => (
-            <Marker
-              key={o.order_id}
-              position={[Number(o.latitude), Number(o.longitude)]}
-            >
-              <Popup>
-                <div>
-                  <div><strong>Order ID:</strong> {o.order_id}</div>
-                  <div><strong>Address:</strong> {o.address}</div>
-                  <div><strong>Status:</strong> {formatOrderStatus(o.status)}</div>
-                  <div><strong>Driver:</strong> {o.driver || 'Unassigned'}</div>
-                  <div><strong>ETA:</strong> {o.eta || 'N/A'}</div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-
-          {drivers
-            .filter(d => d.lat != null && d.lng != null)
-            .map(d => (
-              <Marker key={`driver-${d.id}`} position={[d.lat, d.lng]}>
+      <div>
+        {geoError && (
+          <div className="dash-error" style={{ marginBottom: '12px' }}>
+            {geoError}
+          </div>
+        )}
+  
+        {selectionMessage && (
+          <div className="dash-map__message" role="alert" style={{ marginBottom: '12px' }}>
+            {selectionMessage}
+          </div>
+        )}
+  
+        {deliveryOrders.length === 0 && (
+          <div className="dash-error" style={{ marginBottom: '12px' }}>
+            No active deliveries found.
+          </div>
+        )}
+  
+        <div className="delivery-map-frame">
+          <MapContainer
+            center={defaultCenter}
+            zoom={13}
+            style={{ height: '100%', width: '100%' }}
+          >
+            <TileLayer
+              attribution='&copy; OpenStreetMap contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+  
+            <FitBounds
+              userLocation={userLocation}
+              orders={deliveryOrders}
+              selectedOrder={selectedOrder}
+            />
+  
+            <SelectedOrderController
+              selectedOrder={selectedOrder}
+              markerRefs={markerRefs}
+            />
+  
+            {userLocation && (
+              <Marker position={[userLocation.lat, userLocation.lng]}>
+                <Tooltip>Your Location</Tooltip>
                 <Popup>
                   <div>
-                    <div><strong>{d.name}</strong></div>
-                    <div><strong>Status:</strong> {d.status}</div>
-                    {d.active_order && (
-                      <>
-                        <div><strong>Order:</strong> {d.active_order.order_id}</div>
-                        <div><strong>Destination:</strong> {d.active_order.address}</div>
-                        <div><strong>Order Status:</strong> {formatOrderStatus(d.active_order.order_status)}</div>
-                      </>
-                    )}
+                    <strong>Your Location</strong>
                   </div>
                 </Popup>
               </Marker>
-            ))
-          }
-
-          {drivers
-            .filter(d => d.active_order && d.active_order.latitude != null && d.active_order.longitude != null)
-            .map((d, i) => {
-              const dest = d.active_order;
-              const hasDriverPos = d.lat != null && d.lng != null;
-              const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
-              const matchingOrder = orders.find(o => o.order_id === dest.order_id);
-              return (
-                <Fragment key={`route-${d.id}`}>
-                  <Marker position={[dest.latitude, dest.longitude]}>
-                    <Popup>
-                      <div>
-                        <div><strong>Order ID:</strong> {dest.order_id}</div>
-                        <div><strong>Address:</strong> {dest.address}</div>
-                        <div><strong>Status:</strong> {formatOrderStatus(dest.order_status)}</div>
-                        <div><strong>Driver:</strong> {d.name}</div>
-                        <div><strong>ETA:</strong> {matchingOrder?.eta || 'N/A'}</div>
-                      </div>
-                    </Popup>
-                  </Marker>
-                  {hasDriverPos && (
-                    <Polyline
-                      positions={[[d.lat, d.lng], [dest.latitude, dest.longitude]]}
-                      pathOptions={{ color, weight: 4, opacity: 0.8 }}
-                    />
-                  )}
-                </Fragment>
-              );
-            })
-          }
-        </MapContainer>
+            )}
+  
+            {deliveryOrders.map((o) => (
+              <Marker
+                key={o.order_id}
+                position={[Number(o.latitude), Number(o.longitude)]}
+                ref={(marker) => {
+                  if (marker) {
+                    markerRefs.current[o.order_id] = marker;
+                  }
+                }}
+              >
+                <Popup>
+                  <div>
+                    <div><strong>Order ID:</strong> {o.order_id}</div>
+                    <div><strong>Address:</strong> {o.address}</div>
+                    <div><strong>Status:</strong> {formatOrderStatus(o.status)}</div>
+                    <div><strong>Driver:</strong> {o.driver || 'Unassigned'}</div>
+                    <div><strong>ETA:</strong> {o.eta || 'N/A'}</div>
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
+  
+            {drivers
+              .filter((d) => d.lat != null && d.lng != null)
+              .map((d) => (
+                <Marker key={`driver-${d.id}`} position={[d.lat, d.lng]}>
+                  <Popup>
+                    <div>
+                      <div><strong>{d.name}</strong></div>
+                      <div><strong>Status:</strong> {d.status}</div>
+                      {d.active_order && (
+                        <>
+                          <div><strong>Order:</strong> {d.active_order.order_id}</div>
+                          <div><strong>Destination:</strong> {d.active_order.address}</div>
+                          <div><strong>Order Status:</strong> {formatOrderStatus(d.active_order.order_status)}</div>
+                        </>
+                      )}
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+  
+            {drivers
+              .filter((d) => d.active_order && d.active_order.latitude != null && d.active_order.longitude != null)
+              .map((d, i) => {
+                const dest = d.active_order;
+                const hasDriverPos = d.lat != null && d.lng != null;
+                const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
+                const matchingOrder = orders.find((o) => o.order_id === dest.order_id);
+                return (
+                  <Fragment key={`route-${d.id}`}>
+                    <Marker position={[dest.latitude, dest.longitude]}>
+                      <Popup>
+                        <div>
+                          <div><strong>Order ID:</strong> {dest.order_id}</div>
+                          <div><strong>Address:</strong> {dest.address}</div>
+                          <div><strong>Status:</strong> {formatOrderStatus(dest.order_status)}</div>
+                          <div><strong>Driver:</strong> {d.name}</div>
+                          <div><strong>ETA:</strong> {matchingOrder?.eta || 'N/A'}</div>
+                        </div>
+                      </Popup>
+                    </Marker>
+                    {hasDriverPos && (
+                      <Polyline
+                        positions={[[d.lat, d.lng], [dest.latitude, dest.longitude]]}
+                        pathOptions={{ color, weight: 4, opacity: 0.8 }}
+                      />
+                    )}
+                  </Fragment>
+                );
+              })}
+          </MapContainer>
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
+  
