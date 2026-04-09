@@ -108,6 +108,16 @@
   font-size: 0.875rem;
 }
 
+.dash-map__message {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
 /* ===== Orders Panel ===== */
 .dash-panel {
   background: var(--color-white);
@@ -153,10 +163,25 @@
 
 .dash-table__row {
   cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .dash-table__row:hover {
   background: var(--color-gray-50);
+}
+
+.dash-table__row--selected {
+  background: #eff6ff;
+}
+
+.dash-table__row--selected td {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.dash-table__row:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: -2px;
 }
 
 .dash-table__id {
@@ -170,7 +195,6 @@
   color: var(--color-gray-400);
 }
 
-/* ===== Map Placeholder ===== */
 /* ===== Map ===== */
 .dash-map {
   margin-top: 16px;

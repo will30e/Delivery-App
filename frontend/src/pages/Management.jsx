@@ -6,7 +6,7 @@ import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Management.css';
 
-function normalizeDriverStatus(status) {
+function normalizeDriverStatus (status) {
   const value = String(status || '').trim().toLowerCase();
 
   if (value === 'available') return 'available';
@@ -17,7 +17,7 @@ function normalizeDriverStatus(status) {
   return value || 'offline';
 }
 
-function prettyDriverStatus(status) {
+function prettyDriverStatus (status) {
   const value = normalizeDriverStatus(status);
 
   switch (value) {
@@ -32,7 +32,7 @@ function prettyDriverStatus(status) {
   }
 }
 
-function prettyOrderStatus(status) {
+function prettyOrderStatus (status) {
   switch (String(status || '').toUpperCase()) {
     case 'NEW':
       return 'NEW';
@@ -47,11 +47,11 @@ function prettyOrderStatus(status) {
   }
 }
 
-function getInitial(name) {
+function getInitial (name) {
   return String(name || '?').trim().charAt(0).toUpperCase() || '?';
 }
 
-export default function Management() {
+export default function Management () {
   const { user } = useAuth();
   const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
   const scrollerRef = useRef(null);
@@ -70,14 +70,19 @@ export default function Management() {
   const [availableDriversLoading, setAvailableDriversLoading] = useState(false);
   const [assignError, setAssignError] = useState('');
 
-  const [driverActionModal, setDriverActionModal] = useState(null);
-  const [driverActionLoading, setDriverActionLoading] = useState(false);
-  const [driverActionError, setDriverActionError] = useState('');
+  const [openStatusMenuId, setOpenStatusMenuId] = useState(null);
+  const [statusUpdateError, setStatusUpdateError] = useState('');
 
   const closeAssignModal = useCallback(() => {
     setAssigningDeliveryId(null);
     setAvailableDrivers([]);
     setAssignError('');
+  }, []);
+
+  const closeDriverActionModal = useCallback(() => {
+    setDriverActionModal(null);
+    setDriverActionError('');
+    setDriverActionLoading(false);
   }, []);
 
   const closeDriverActionModal = useCallback(() => {
@@ -138,6 +143,7 @@ export default function Management() {
       }
     });
   }, [rawOrders, timerPhases, startEtaForOrder, startInTransitTimer, updateOrderStatus]);
+
 
   const fetchDrivers = useCallback(async () => {
     try {
@@ -216,77 +222,49 @@ export default function Management() {
     }
   }, [user?.email]);
 
-  const openDriverActionModal = useCallback((driver) => {
-    const status = normalizeDriverStatus(driver.status);
+  const updateDriverStatus = useCallback(
+    async (driverId, newStatus) => {
+      try {
+        setStatusUpdateError('');
 
-    if (status === 'available') {
-      setDriverActionError('');
-      setDriverActionModal({
-        driver,
-        action: 'set_offline',
-        title: 'Set driver offline?',
-        message: `Do you want to set ${driver.name} to offline?`,
-        confirmText: 'Confirm',
-      });
-      return;
-    }
+        const res = await fetch(`${API_BASE}/api/drivers.php`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: driverId,
+            status: newStatus,
+          }),
+        });
 
-    if (status === 'offline') {
-      setDriverActionError('');
-      setDriverActionModal({
-        driver,
-        action: 'set_available',
-        title: 'Set driver available?',
-        message: `Do you want to set ${driver.name} to available?`,
-        confirmText: 'Confirm',
-      });
-      return;
-    }
+        const data = await res.json();
 
-    if (status === 'busy') {
-      setDriverActionError('');
-      setDriverActionModal({
-        driver,
-        action: 'set_available',
-        title: 'Cancel this driver assignment?',
-        message:
-          `Do you want to release ${driver.name} and set them to available? ` +
-          `This will only succeed if the driver has no other active orders.`,
-        confirmText: 'Confirm',
-      });
-    }
-  }, []);
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to update driver status');
+        }
 
-  const handleConfirmDriverAction = useCallback(async () => {
-    if (!driverActionModal?.driver?.id || !driverActionModal?.action) return;
-
-    try {
-      setDriverActionLoading(true);
-      setDriverActionError('');
-
-      const res = await fetch(`${API_BASE}/api/drivers.php`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: driverActionModal.driver.id,
-          action: driverActionModal.action,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update driver status');
+        setOpenStatusMenuId(null);
+        await Promise.all([fetchDrivers(), fetchDeliveries()]);
+      } catch (err) {
+        console.error('Update driver status failed:', err);
+        setStatusUpdateError(err.message || 'Failed to update driver status');
       }
+    },
+    [fetchDrivers, fetchDeliveries]
+  );
 
-      await Promise.all([fetchDrivers(), fetchDeliveries()]);
-      closeDriverActionModal();
-    } catch (err) {
-      setDriverActionError(err.message || 'Failed to update driver status');
-    } finally {
-      setDriverActionLoading(false);
-    }
-  }, [driverActionModal, fetchDrivers, fetchDeliveries, closeDriverActionModal]);
+  const quickToggleStatus = useCallback(
+    async (driver) => {
+      const current = normalizeDriverStatus(driver.status);
+      let nextStatus = 'offline';
+
+      if (current === 'available') nextStatus = 'offline';
+      else if (current === 'offline') nextStatus = 'available';
+      else if (current === 'busy') nextStatus = 'available';
+
+      await updateDriverStatus(driver.id, nextStatus);
+    },
+    [updateDriverStatus]
+  );
 
   const handleAssignDriver = useCallback(
     async (driverName) => {
@@ -396,26 +374,21 @@ export default function Management() {
   }, [assigningDeliveryId]);
 
   useEffect(() => {
-    if (!assigningDeliveryId && !driverActionModal) return;
+    if (!assigningDeliveryId && openStatusMenuId === null) return;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (driverActionModal) closeDriverActionModal();
         if (assigningDeliveryId) closeAssignModal();
+        if (openStatusMenuId !== null) setOpenStatusMenuId(null);
       }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [
-    assigningDeliveryId,
-    driverActionModal,
-    closeAssignModal,
-    closeDriverActionModal,
-  ]);
+  }, [assigningDeliveryId, openStatusMenuId, closeAssignModal]);
 
   useEffect(() => {
-    if (assigningDeliveryId || driverActionModal) {
+    if (assigningDeliveryId) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -424,7 +397,7 @@ export default function Management() {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [assigningDeliveryId, driverActionModal]);
+  }, [assigningDeliveryId]);
 
   const visibleDrivers = useMemo(() => drivers, [drivers]);
 
@@ -491,6 +464,10 @@ export default function Management() {
               <div className="mgmt-panel__hint">Scroll &uarr;</div>
             </div>
 
+            {statusUpdateError && (
+              <div className="mgmt-modal__error">{statusUpdateError}</div>
+            )}
+
             <div className="mgmt-couriers-list">
               {driversLoading ? (
                 <div className="mgmt-modal__status">Loading drivers…</div>
@@ -521,13 +498,58 @@ export default function Management() {
                               <div className="mgmt-courier__name">
                                 {driver.name}
                               </div>
-                              <span
-                                className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
-                                  driver.status
-                                )}`}
-                              >
-                                {prettyDriverStatus(driver.status)}
-                              </span>
+                              <div className="mgmt-status-wrap">
+                                <button
+                                  type="button"
+                                  className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
+                                    driver.status
+                                  )} mgmt-status-trigger`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenStatusMenuId((prev) => (prev === driver.id ? null : driver.id));
+                                  }}
+                                  aria-label={`Change status for ${driver.name}`}
+                                >
+                                  {prettyDriverStatus(driver.status)}
+                                </button>
+
+                                {openStatusMenuId === driver.id && (
+                                  <div className="mgmt-status-menu">
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'available');
+                                      }}
+                                    >
+                                      Available
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'busy');
+                                      }}
+                                    >
+                                      Busy
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'offline');
+                                      }}
+                                    >
+                                      Offline
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                             <div className="mgmt-courier__addr">
                               {driver.address}
@@ -536,9 +558,14 @@ export default function Management() {
                         </div>
 
                         <button
+                          type="button"
                           className="mgmt-x-btn"
-                          aria-label={`Update ${driver.name}`}
-                          onClick={() => openDriverActionModal(driver)}
+                          aria-label={`Quick toggle status for ${driver.name}`}
+                          title="Quick toggle status"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            quickToggleStatus(driver);
+                          }}
                         >
                           &#x2715;
                         </button>
@@ -569,13 +596,58 @@ export default function Management() {
                               <div className="mgmt-courier__name">
                                 {driver.name}
                               </div>
-                              <span
-                                className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
-                                  driver.status
-                                )}`}
-                              >
-                                {prettyDriverStatus(driver.status)}
-                              </span>
+                              <div className="mgmt-status-wrap">
+                                <button
+                                  type="button"
+                                  className={`mgmt-badge mgmt-badge--${normalizeDriverStatus(
+                                    driver.status
+                                  )} mgmt-status-trigger`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenStatusMenuId((prev) => (prev === driver.id ? null : driver.id));
+                                  }}
+                                  aria-label={`Change status for ${driver.name}`}
+                                >
+                                  {prettyDriverStatus(driver.status)}
+                                </button>
+
+                                {openStatusMenuId === driver.id && (
+                                  <div className="mgmt-status-menu">
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'available');
+                                      }}
+                                    >
+                                      Available
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'busy');
+                                      }}
+                                    >
+                                      Busy
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="mgmt-status-option"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        updateDriverStatus(driver.id, 'offline');
+                                      }}
+                                    >
+                                      Offline
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                             <div className="mgmt-courier__addr">
                               {driver.address}
@@ -584,9 +656,14 @@ export default function Management() {
                         </div>
 
                         <button
+                          type="button"
                           className="mgmt-x-btn"
-                          aria-label={`Update ${driver.name}`}
-                          onClick={() => openDriverActionModal(driver)}
+                          aria-label={`Quick toggle status for ${driver.name}`}
+                          title="Quick toggle status"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            quickToggleStatus(driver);
+                          }}
                         >
                           &#x2715;
                         </button>
@@ -743,63 +820,8 @@ export default function Management() {
         </div>
       )}
 
-      {driverActionModal && (
-        <div
-          className="mgmt-modal-overlay"
-          onClick={closeDriverActionModal}
-          role="presentation"
-        >
-          <div
-            className="mgmt-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Confirm driver action"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mgmt-modal__header">
-              <h3 className="mgmt-modal__title">{driverActionModal.title}</h3>
-              <button
-                type="button"
-                className="mgmt-modal__close"
-                onClick={closeDriverActionModal}
-                aria-label="Close"
-              >
-                &#x2715;
-              </button>
-            </div>
 
-            <div className="mgmt-modal__body">
-              <div className="mgmt-modal__status">
-                {driverActionModal.message}
-              </div>
-            </div>
 
-            {driverActionError && (
-              <div className="mgmt-modal__error">{driverActionError}</div>
-            )}
-
-            <div className="mgmt-modal__footer">
-              <button
-                type="button"
-                className="mgmt-modal__cancel-btn"
-                onClick={closeDriverActionModal}
-                disabled={driverActionLoading}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className="mgmt-modal__confirm-btn"
-                onClick={handleConfirmDriverAction}
-                disabled={driverActionLoading}
-              >
-                {driverActionLoading ? 'Saving...' : 'Confirm'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
