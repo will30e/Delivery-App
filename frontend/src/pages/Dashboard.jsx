@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
@@ -10,7 +10,6 @@ import './Dashboard.css';
 
 
 export default function Dashboard () {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const { timers } = useEta();
 
@@ -24,56 +23,79 @@ export default function Dashboard () {
   const [error, setError] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [drivers, setDrivers] = useState([]);
-  const [selectedDriver, setSelectedDriver] = useState("");
-  const [address, setAddress] = useState("");
+  const [selectedDriver, setSelectedDriver] = useState('');
+  const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [modalError, setModalError] = useState("");
+  const [modalError, setModalError] = useState('');
   const [mapDrivers, setMapDrivers] = useState([]);
+  const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [selectionMessage, setSelectionMessage] = useState('');
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const email = user?.email;
+  const selectedOrder = selectedOrderId
+    ? orders.find((order) => order.order_id === selectedOrderId) || null
+    : null;
 
-        if (!email) {
-          console.error('No authenticated user email found');
-          setError(true);
-          return;
+  const loadOrders = useCallback(async () => {
+    try {
+      const email = user?.email;
+
+      if (!email) {
+        console.error('No authenticated user email found');
+        setError(true);
+        return;
+      }
+
+      const res = await fetch(
+        `${API_BASE}/api/orders.php?email=${encodeURIComponent(email)}`,
+        { cache: 'no-store' }
+      );
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      console.log('API counts:', data.counts);
+      console.log('API orders:', data.orders);
+
+      if (data.success) {
+        const nextOrders = data.orders || [];
+
+        setCounts({
+          new: data.counts?.NEW || 0,
+          in_queue: data.counts?.IN_QUEUE || 0,
+          in_transit: data.counts?.IN_TRANSIT || 0,
+          delivered: data.counts?.DELIVERED || 0,
+        });
+
+        setOrders(nextOrders);
+        setError(false);
+
+        if (selectedOrderId) {
+          const refreshedSelected = nextOrders.find((order) => order.order_id === selectedOrderId);
+          if (refreshedSelected) {
+            if (refreshedSelected.latitude == null || refreshedSelected.longitude == null) {
+              setSelectionMessage('Location unavailable for this order.');
+            } else {
+              setSelectionMessage('');
+            }
+          } else {
+            setSelectedOrderId('');
+            setSelectionMessage('');
+          }
         }
-
-        const res = await fetch(
-          `${API_BASE}/api/orders.php?email=${encodeURIComponent(email)}`,
-          { cache: 'no-store' }
-        );
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const data = await res.json();
-        console.log('API counts:', data.counts);
-        console.log('API orders:', data.orders);
-
-        if (data.success) {
-          setCounts({
-            new: data.counts?.NEW || 0,
-            in_queue: data.counts?.IN_QUEUE || 0,
-            in_transit: data.counts?.IN_TRANSIT || 0,
-            delivered: data.counts?.DELIVERED || 0,
-          });
-
-          setOrders(data.orders || []);
-          setError(false);
-        } else {
-          setError(true);
-        }
-      } catch (err) {
-        console.error(err);
+      } else {
         setError(true);
       }
-    };
+    } catch (err) {
+      console.error(err);
+      setError(true);
+    }
+  }, [selectedOrderId, user?.email]);
 
-    load();
-  }, [user?.email]);
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
+  
   useEffect(() => {
     if (!user?.email) return;
     const fetchMapDrivers = async () => {
@@ -92,6 +114,7 @@ export default function Dashboard () {
     const id = setInterval(fetchMapDrivers, 5000);
     return () => clearInterval(id);
   }, [user?.email]);
+  
 
   const loadDrivers = async () => {
     try {
@@ -105,54 +128,64 @@ export default function Dashboard () {
       console.error(err);
     }
   };
+
   const generateOrderId = () => {
     const ts = Math.floor(Date.now() / 1000);
     const suffix = String.fromCharCode(65 + Math.floor(Math.random() * 26));
     return `ORD${ts}${suffix}`;
   };
+
+  const handleSelectOrder = (order) => {
+    setSelectedOrderId(order.order_id);
+
+    if (order.latitude == null || order.longitude == null) {
+      setSelectionMessage('Location unavailable for this order.');
+      return;
+    }
+
+    setSelectionMessage('');
+  };
+
   const handleCreateOrder = async () => {
     if (!selectedDriver) {
-      setModalError("Please select a driver.");
+      setModalError('Please select a driver.');
       return;
     }
 
     if (!address.trim()) {
-      setModalError("Please enter an address.");
+      setModalError('Please enter an address.');
       return;
     }
 
     try {
       setSubmitting(true);
-      setModalError("");
+      setModalError('');
 
       const res = await fetch(`${API_BASE}/api/orders.php`, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           order_id: generateOrderId(),
           email: user.email,
           address: address.trim(),
           driver: selectedDriver,
-          status: "NEW",
-          eta: "25 min",
+          status: 'NEW',
+          eta: '25 min',
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to create order");
+        throw new Error(data.error || 'Failed to create order');
       }
 
       setShowModal(false);
-      setAddress("");
-      setSelectedDriver("");
-
-      // 🔥 刷新数据（直接复用你的 useEffect）
-      window.location.reload();
-
+      setAddress('');
+      setSelectedDriver('');
+      await loadOrders();
     } catch (err) {
       setModalError(err.message);
     } finally {
@@ -196,7 +229,7 @@ export default function Dashboard () {
             type="button"
             className="dash-cta-btn"
             onClick={async () => {
-              setModalError("");
+              setModalError('');
               await loadDrivers();
               setShowModal(true);
             }}
@@ -234,13 +267,15 @@ export default function Dashboard () {
                 orders.map((o) => (
                   <tr
                     key={o.order_id}
-                    className="dash-table__row"
+                    className={`dash-table__row ${selectedOrderId === o.order_id ? 'dash-table__row--selected' : ''}`}
                     tabIndex={0}
-                    role="link"
-                    onClick={() => navigate(`/orders?id=${encodeURIComponent(o.order_id)}`)}
+                    role="button"
+                    aria-pressed={selectedOrderId === o.order_id}
+                    onClick={() => handleSelectOrder(o)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
-                        navigate(`/orders?id=${encodeURIComponent(o.order_id)}`);
+                        e.preventDefault();
+                        handleSelectOrder(o);
                       }
                     }}
                   >
@@ -263,9 +298,17 @@ export default function Dashboard () {
           </table>
         </section>
 
+        
         <section className="dash-map" aria-label="Delivery map">
-          <DeliveryMap orders={orders} drivers={mapDrivers} />
+          <DeliveryMap
+            orders={orders}
+            drivers={mapDrivers}
+            selectedOrder={selectedOrder}
+            selectionMessage={selectionMessage}
+          />
         </section>
+        
+
         {showModal && (
           <div className="order-modal-overlay">
             <div className="order-modal">
@@ -299,7 +342,7 @@ export default function Dashboard () {
               <div className="order-modal-actions">
                 <button onClick={() => setShowModal(false)}>Cancel</button>
                 <button onClick={handleCreateOrder} disabled={submitting}>
-                  {submitting ? "Creating..." : "Create"}
+                  {submitting ? 'Creating...' : 'Create'}
                 </button>
               </div>
             </div>
