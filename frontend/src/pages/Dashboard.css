@@ -277,3 +277,12 @@
   color: red;
   font-size: 14px;
 }
+
+@keyframes eta-flash {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0.3;
+  }
+}
