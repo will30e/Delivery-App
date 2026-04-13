@@ -7,7 +7,7 @@ import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
 const STATUSES = ['New', 'In Transit', 'Delivered', 'Cancelled'];
 
-export default function Orders() {
+export default function Orders () {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -123,6 +123,29 @@ export default function Orders() {
     loadDrivers();
   }, []);
 
+  const handleExportCSV = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (user?.email) params.set('email', user.email);
+      if (statusFilter) params.set('status', statusFilter);
+      if (driverFilter) params.set('driver', driverFilter);
+
+      const res = await fetch(`${API_BASE}/api/export_orders.php?${params}`);
+      if (!res.ok) throw new Error(`Export failed: ${res.status}`);
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'order_history.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[ExportCSV]', err);
+    }
+  };
 
   const filtered = orders.filter((order) => {
     if (!search) return true;
@@ -181,6 +204,7 @@ export default function Orders() {
               <option key={d.id} value={d.name}>{d.name}</option>
             ))}
           </select>
+          <button className="orders-export-btn" onClick={handleExportCSV}>Export CSV</button>
         </div>
 
         {/* Order History Table */}
