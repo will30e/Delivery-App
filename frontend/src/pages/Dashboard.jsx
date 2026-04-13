@@ -31,63 +31,6 @@ export default function Dashboard () {
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [selectionMessage, setSelectionMessage] = useState('');
 
-  useEtaInitialize(orders);
-
-  // Auto-start timer for NEW orders and handle timer expiration
-  useEffect(() => {
-    orders.forEach(order => {
-      if (order.status === 'NEW' && order.order_id) {
-        const phases = timerPhases[order.order_id];
-        if (!phases?.newStartedAt) {
-          startEtaForOrder(order.order_id);
-        }
-
-        // Check if NEW timer has expired and transition to IN_TRANSIT
-        const remaining = etaSecondsForOrder(order, timerPhases);
-        if (remaining === 0 && phases?.newStartedAt) {
-          console.log(`[ETA] Order ${order.order_id} NEW timer expired, transitioning to IN_TRANSIT`);
-          updateOrderStatus(order.order_id, 'IN_TRANSIT');
-          startInTransitTimer(order.order_id);
-        }
-      }
-
-      // Check IN_TRANSIT timer expiration
-      if (order.status === 'IN_TRANSIT' && order.order_id) {
-        const phases = timerPhases[order.order_id];
-        if (phases?.inTransitStartedAt) {
-          const remaining = etaSecondsForOrder(order, timerPhases);
-          if (remaining === 0) {
-            console.log(`[ETA] Order ${order.order_id} IN_TRANSIT timer expired, marking DELIVERED`);
-            updateOrderStatus(order.order_id, 'DELIVERED');
-          }
-        }
-      }
-    });
-  }, [orders, timerPhases, startEtaForOrder, startInTransitTimer]);
-
-  const updateOrderStatus = useCallback(async (orderId, newStatus) => {
-    try {
-      const res = await fetch(`${API_BASE}/api/orders.php`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order_id: orderId,
-          status: newStatus,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        console.error('Failed to update order status:', data.error);
-      }
-    } catch (err) {
-      console.error('Status update error:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const email = user?.email;
   const selectedOrder = selectedOrderId
     ? orders.find((order) => order.order_id === selectedOrderId) || null
     : null;
@@ -148,12 +91,6 @@ export default function Dashboard () {
     }
   }, [selectedOrderId, user?.email]);
 
-    load();
-
-    // Poll for order updates every 2 seconds so status changes are reflected
-    const pollInterval = setInterval(load, 2000);
-    return () => clearInterval(pollInterval);
-  }, [user?.email]);
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);

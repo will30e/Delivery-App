@@ -132,7 +132,7 @@ export function useEta() {
 
 // Auto-initialize timers for orders that have eta_started_at set (from new orders or refreshes)
 export function useEtaInitialize(orders) {
-  const { timerPhases, setEtaTimerForOrder } = useEta();
+  const { timerPhases, setEtaTimerForOrder, startInTransitTimer } = useEta();
 
   useEffect(() => {
     if (!orders || orders.length === 0) return;
@@ -153,15 +153,10 @@ export function useEtaInitialize(orders) {
       // Initialize IN_TRANSIT phase if order is IN_TRANSIT (these don't have a database start time)
       if (orderStatus === 'IN_TRANSIT' && !phases?.inTransitStartedAt) {
         console.log(`[ETA] Initializing IN_TRANSIT timer for order ${orderId}`);
-        // Don't have a database timestamp for when IN_TRANSIT started, use current time
-        // In real scenario, you'd store this in the database when status changes
-        try {
-          const existing = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '{}');
-          existing[orderId] = existing[orderId] || {};
-          existing[orderId].inTransitStartedAt = Math.floor(Date.now() / 1000);
-          sessionStorage.setItem(SESSION_KEY, JSON.stringify(existing));
-        } catch {}
+        // Don't have a database timestamp for when IN_TRANSIT started, use current time.
+        // Initialize through state so the timer renders immediately.
+        startInTransitTimer(orderId);
       }
     });
-  }, [orders, timerPhases, setEtaTimerForOrder]);
+  }, [orders, timerPhases, setEtaTimerForOrder, startInTransitTimer]);
 }

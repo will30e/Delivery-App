@@ -79,18 +79,6 @@ export default function Management () {
     setAssignError('');
   }, []);
 
-  const closeDriverActionModal = useCallback(() => {
-    setDriverActionModal(null);
-    setDriverActionError('');
-    setDriverActionLoading(false);
-  }, []);
-
-  const closeDriverActionModal = useCallback(() => {
-    setDriverActionModal(null);
-    setDriverActionError('');
-    setDriverActionLoading(false);
-  }, []);
-
   useEtaInitialize(rawOrders);
 
   const updateOrderStatus = useCallback(async (orderId, newStatus) => {
