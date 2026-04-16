@@ -1,8 +1,8 @@
 <?php
 
-$DB_HOST = "127.0.0.1:3307";
-$DB_USER = "root";
-$DB_PASS = "";
+$DB_HOST = "localhost";
+$DB_USER = "sliu224";
+$DB_PASS = "50573862";
 $DB_NAME = "cse442_2026_spring_team_e_db";
 
 
