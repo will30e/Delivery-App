@@ -31,6 +31,6 @@ echo "Deploying to $WEB_ROOT..."
 cp -r dist/. "$WEB_ROOT/"
 
 echo "Setting group+write permissions..."
-chmod -R g+w "$WEB_ROOT"
+chmod -R g+w "$WEB_ROOT" 2>/dev/null || true
 
 echo "Done. App deployed to $WEB_ROOT"
