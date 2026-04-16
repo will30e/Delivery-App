@@ -30,4 +30,7 @@ $NPM run build
 echo "Deploying to $WEB_ROOT..."
 cp -r dist/. "$WEB_ROOT/"
 
+echo "Setting group+write permissions..."
+chmod -R g+w "$WEB_ROOT"
+
 echo "Done. App deployed to $WEB_ROOT"
