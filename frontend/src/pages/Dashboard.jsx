@@ -95,7 +95,7 @@ export default function Dashboard () {
     loadOrders();
   }, [loadOrders]);
 
-  
+  // Documenting Polling per task card #102. 5000ms = 5 seconds, nostore caching async callback
   useEffect(() => {
     if (!user?.email) return;
     const fetchMapDrivers = async () => {
