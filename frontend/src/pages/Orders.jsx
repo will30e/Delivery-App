@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
+import { useEta, useEtaInitialize, etaColor, etaDisplay, etaSecondsForOrder, etaIsFlashing } from '../context/EtaContext';
 import { API_BASE } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import './Orders.css';
 const STATUSES = ['New', 'In Transit', 'Delivered', 'Cancelled'];
 
-export default function Orders() {
+export default function Orders () {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -19,7 +19,60 @@ export default function Orders() {
   const [redoStep, setRedoStep] = useState(0);         // 0=confirm 1=driver? 2=list 3=map 4=courier
   const [availableDrivers, setAvailableDrivers] = useState([]);
 
-  const { timers, startEtaForOrder } = useEta();
+  const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
+
+  useEtaInitialize(orders);
+
+  // Auto-start timer for NEW orders and handle timer expiration
+  useEffect(() => {
+    orders.forEach(order => {
+      if (order.status === 'NEW' && order.order_id) {
+        const phases = timerPhases[order.order_id];
+        if (!phases?.newStartedAt) {
+          startEtaForOrder(order.order_id);
+        }
+
+        // Check if NEW timer has expired and transition to IN_TRANSIT
+        const remaining = etaSecondsForOrder(order, timerPhases);
+        if (remaining <= 0 && phases?.newStartedAt) {
+          console.log(`[ETA] Order ${order.order_id} NEW timer expired, transitioning to IN_TRANSIT`);
+          updateOrderStatus(order.order_id, 'IN_TRANSIT');
+          startInTransitTimer(order.order_id);
+        }
+      }
+
+      // Check IN_TRANSIT timer expiration
+      if (order.status === 'IN_TRANSIT' && order.order_id) {
+        const phases = timerPhases[order.order_id];
+        if (phases?.inTransitStartedAt) {
+          const remaining = etaSecondsForOrder(order, timerPhases);
+          if (remaining <= 0) {
+            console.log(`[ETA] Order ${order.order_id} IN_TRANSIT timer expired, marking DELIVERED`);
+            updateOrderStatus(order.order_id, 'DELIVERED');
+          }
+        }
+      }
+    });
+  }, [orders, timerPhases, startEtaForOrder, startInTransitTimer]);
+
+  const updateOrderStatus = useCallback(async (orderId, newStatus) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/orders.php`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order_id: orderId,
+          status: newStatus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        console.error('Failed to update order status:', data.error);
+      }
+    } catch (err) {
+      console.error('Status update error:', err);
+    }
+  }, []);
 
   const fetchOrders = useCallback(async (status, driver) => {
     if (!user?.email) {
@@ -48,6 +101,13 @@ export default function Orders() {
 
   useEffect(() => {
     fetchOrders(statusFilter, driverFilter);
+
+    // Poll for order updates every 2 seconds
+    const pollInterval = setInterval(() => {
+      fetchOrders(statusFilter, driverFilter);
+    }, 2000);
+
+    return () => clearInterval(pollInterval);
   }, [fetchOrders, statusFilter, driverFilter]);
 
   useEffect(() => {
@@ -63,6 +123,29 @@ export default function Orders() {
     loadDrivers();
   }, []);
 
+  const handleExportCSV = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (user?.email) params.set('email', user.email);
+      if (statusFilter) params.set('status', statusFilter);
+      if (driverFilter) params.set('driver', driverFilter);
+
+      const res = await fetch(`${API_BASE}/api/export_orders.php?${params}`);
+      if (!res.ok) throw new Error(`Export failed: ${res.status}`);
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'order_history.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[ExportCSV]', err);
+    }
+  };
 
   const filtered = orders.filter((order) => {
     if (!search) return true;
@@ -121,6 +204,7 @@ export default function Orders() {
               <option key={d.id} value={d.name}>{d.name}</option>
             ))}
           </select>
+          <button className="orders-export-btn" onClick={handleExportCSV}>Export CSV</button>
         </div>
 
         {/* Order History Table */}
@@ -159,9 +243,14 @@ export default function Orders() {
                       <td>{order.driver}</td>
                       <td>{order.status}</td>
                       {(() => {
-                        const secs = etaSecondsForOrder(order, timers);
+                        const secs = etaSecondsForOrder(order, timerPhases);
+                        const isFlashing = etaIsFlashing(secs, order.status);
                         return (
-                          <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                          <td style={secs !== null ? {
+                            color: etaColor(secs, order.status),
+                            fontWeight: 700,
+                            animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
+                          } : {}}>
                             {secs !== null ? etaDisplay(secs) : order.eta}
                           </td>
                         );
@@ -236,7 +325,7 @@ export default function Orders() {
                     <span className="redo-courier-title">Your courier!!</span>
                     <div className="redo-courier-avatar">{redoOrder.driver?.[0] ?? '?'}</div>
                   </div>
-                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaDisplay(etaSecondsForOrder(redoOrder, timers) ?? 30 * 60)}</p>
+                  <p className="redo-courier-eta">{redoOrder.driver} is arriving in {etaDisplay(etaSecondsForOrder(redoOrder, timerPhases) ?? 30 * 60)}</p>
                   <p className="redo-courier-sub">Start preparing to load your package for {redoOrder.driver} ......</p>
                   <button className="redo-courier-ok" onClick={() => setRedoOrder(null)}>OK</button>
                 </div>

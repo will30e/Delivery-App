@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
+import { useEta, useEtaInitialize, etaColor, etaDisplay, etaSecondsForOrder, etaIsFlashing } from '../context/EtaContext';
 import { API_BASE, formatOrderStatus } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
@@ -11,7 +11,7 @@ import './Dashboard.css';
 
 export default function Dashboard () {
   const { user } = useAuth();
-  const { timers } = useEta();
+  const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -284,9 +284,14 @@ export default function Dashboard () {
                     <td>{o.driver}</td>
                     <td>{formatOrderStatus(o.status)}</td>
                     {(() => {
-                      const secs = etaSecondsForOrder(o, timers);
+                      const secs = etaSecondsForOrder(o, timerPhases);
+                      const isFlashing = etaIsFlashing(secs, o.status);
                       return (
-                        <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                        <td style={secs !== null ? {
+                          color: etaColor(secs, o.status),
+                          fontWeight: 700,
+                          animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
+                        } : {}}>
                           {secs !== null ? etaDisplay(secs) : o.eta}
                         </td>
                       );
