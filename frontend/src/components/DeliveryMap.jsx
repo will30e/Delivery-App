@@ -21,6 +21,37 @@ L.Icon.Default.mergeOptions({
 
 const ROUTE_COLORS = ['#2196F3', '#E91E63', '#4CAF50', '#FF9800', '#9C27B0', '#00BCD4'];
 
+const DRIVER_STATUS_COLORS = {
+  available: '#22c55e',
+  busy: '#f97316',
+  offline: '#9ca3af',
+};
+
+function createPinIcon(color) {
+  return L.divIcon({
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="25" height="41" viewBox="0 0 25 41">
+      <path d="M12.5 0C5.6 0 0 5.6 0 12.5C0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0Z" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="12.5" cy="12.5" r="5" fill="#fff"/>
+    </svg>`,
+    className: '',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [0, -34],
+  });
+}
+
+const driverIcons = {
+  available: createPinIcon(DRIVER_STATUS_COLORS.available),
+  busy: createPinIcon(DRIVER_STATUS_COLORS.busy),
+  offline: createPinIcon(DRIVER_STATUS_COLORS.offline),
+};
+
+const destinationIcon = createPinIcon('#ef4444');
+
+function getDriverIcon(status) {
+  return driverIcons[status] || new L.Icon.Default();
+}
+
 function FitBounds ({ userLocation, orders }) {
   const map = useMap();
 
@@ -176,6 +207,7 @@ export default function DeliveryMap({
               <Marker
                 key={o.order_id}
                 position={[Number(o.latitude), Number(o.longitude)]}
+                icon={destinationIcon}
                 ref={(marker) => {
                   if (marker) {
                     markerRefs.current[o.order_id] = marker;
@@ -197,11 +229,11 @@ export default function DeliveryMap({
             {drivers
               .filter((d) => d.lat != null && d.lng != null)
               .map((d) => (
-                <Marker key={`driver-${d.id}`} position={[d.lat, d.lng]}>
+                <Marker key={`driver-${d.id}`} position={[d.lat, d.lng]} icon={getDriverIcon(d.status)}>
                   <Popup>
                     <div>
                       <div><strong>{d.name}</strong></div>
-                      <div><strong>Status:</strong> {d.status}</div>
+                      <div><strong>Status:</strong> {d.status || 'Unknown'}</div>
                       {d.active_order && (
                         <>
                           <div><strong>Order:</strong> {d.active_order.order_id}</div>
@@ -223,7 +255,7 @@ export default function DeliveryMap({
                 const matchingOrder = orders.find((o) => o.order_id === dest.order_id);
                 return (
                   <Fragment key={`route-${d.id}`}>
-                    <Marker position={[dest.latitude, dest.longitude]}>
+                    <Marker position={[dest.latitude, dest.longitude]} icon={destinationIcon}>
                       <Popup>
                         <div>
                           <div><strong>Order ID:</strong> {dest.order_id}</div>
@@ -243,6 +275,13 @@ export default function DeliveryMap({
                   </Fragment>
                 );
               })}
+            <div className="map-legend">
+              <div className="map-legend__title">Legend</div>
+              <div><span className="map-legend__dot" style={{ background: '#22c55e' }} />Available Courier</div>
+              <div><span className="map-legend__dot" style={{ background: '#f97316' }} />Busy Courier</div>
+              <div><span className="map-legend__dot" style={{ background: '#9ca3af' }} />Offline Courier</div>
+              <div><span className="map-legend__dot" style={{ background: '#ef4444' }} />Delivery Destination</div>
+            </div>
           </MapContainer>
         </div>
       </div>
