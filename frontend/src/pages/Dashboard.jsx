@@ -8,10 +8,11 @@ import DashTopBar from '../components/DashTopBar';
 import DeliveryMap from '../components/DeliveryMap';
 import './Dashboard.css';
 
-
 export default function Dashboard () {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
+  const etaInitialize = useEtaInitialize;
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -31,9 +32,25 @@ export default function Dashboard () {
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [selectionMessage, setSelectionMessage] = useState('');
 
+  // Added only
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showPersonalInfoPanel, setShowPersonalInfoPanel] = useState(false);
+  const [userIdInput, setUserIdInput] = useState(user?.name || user?.email || '');
+
   const selectedOrder = selectedOrderId
     ? orders.find((order) => order.order_id === selectedOrderId) || null
     : null;
+
+  const profileLabel =
+    user?.name?.trim()?.charAt(0)?.toUpperCase() ||
+    user?.email?.trim()?.charAt(0)?.toUpperCase() ||
+    'U';
+
+  const currentProfileText = user?.name || user?.email || 'Current User';
+
+  useEffect(() => {
+    setUserIdInput(user?.name || user?.email || '');
+  }, [user]);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -98,6 +115,7 @@ export default function Dashboard () {
   // Documenting Polling per task card #102. 5000ms = 5 seconds, nostore caching async callback
   useEffect(() => {
     if (!user?.email) return;
+
     const fetchMapDrivers = async () => {
       try {
         const res = await fetch(
@@ -110,11 +128,11 @@ export default function Dashboard () {
         console.error(err);
       }
     };
+
     fetchMapDrivers();
     const id = setInterval(fetchMapDrivers, 5000);
     return () => clearInterval(id);
   }, [user?.email]);
-  
 
   const loadDrivers = async () => {
     try {
@@ -207,11 +225,11 @@ export default function Dashboard () {
       <main className="dash-main">
         <DashTopBar>
           <div className="dash-topbar__search-wrap">
-            <input
-              type="text"
-              className="dash-topbar__search"
-              placeholder="Where are you delivering?...."
-            />
+           <input
+            type="text"
+            className="dash-topbar__search"
+            placeholder="Where are you delivering?...."
+           />
           </div>
         </DashTopBar>
 
@@ -287,11 +305,13 @@ export default function Dashboard () {
                       const secs = etaSecondsForOrder(o, timerPhases);
                       const isFlashing = etaIsFlashing(secs, o.status);
                       return (
-                        <td style={secs !== null ? {
-                          color: etaColor(secs, o.status),
-                          fontWeight: 700,
-                          animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
-                        } : {}}>
+                        <td
+                          style={secs !== null ? {
+                            color: etaColor(secs, o.status),
+                            fontWeight: 700,
+                            animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
+                          } : {}}
+                        >
                           {secs !== null ? etaDisplay(secs) : o.eta}
                         </td>
                       );
@@ -303,7 +323,6 @@ export default function Dashboard () {
           </table>
         </section>
 
-        
         <section className="dash-map" aria-label="Delivery map">
           <DeliveryMap
             orders={orders}
@@ -312,7 +331,63 @@ export default function Dashboard () {
             selectionMessage={selectionMessage}
           />
         </section>
-        
+
+        {showPersonalInfoPanel && (
+          <div className="profile-panel-overlay">
+            <div
+              className="profile-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Personal Information panel"
+            >
+              <h2 className="profile-panel__title">Personal Information</h2>
+
+              <div className="profile-panel__avatar">
+                {profileLabel}
+              </div>
+
+              <div className="profile-panel__current-text">
+                {currentProfileText}
+              </div>
+
+              <label className="profile-panel__label" htmlFor="user-id-input">
+                Change your user id
+              </label>
+
+              <input
+                id="user-id-input"
+                type="text"
+                className="profile-panel__input"
+                value={userIdInput}
+                onChange={(e) => setUserIdInput(e.target.value)}
+                placeholder="Enter new user id"
+              />
+
+              <div className="profile-panel__actions">
+                <button
+                  type="button"
+                  className="profile-panel__btn profile-panel__btn--secondary"
+                  onClick={() => {
+                    setShowPersonalInfoPanel(false);
+                    setUserIdInput(user?.name || user?.email || '');
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-panel__btn profile-panel__btn--primary"
+                  onClick={() => {
+                    setShowPersonalInfoPanel(false);
+                  }}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showModal && (
           <div className="order-modal-overlay">
