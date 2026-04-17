@@ -40,6 +40,23 @@
   color: #fff;
   cursor: pointer;
   flex-shrink: 0;
+  border: 3px solid #1565d8;
+  padding: 0;
+  overflow: hidden;
+}
+
+.dtb__avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dtb__avatar-image--panel {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .dtb__chevron {
@@ -54,22 +71,183 @@
   right: 0;
   background: #fff;
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
+  border-radius: 18px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  min-width: 150px;
+  min-width: 220px;
   z-index: 100;
   overflow: hidden;
+  padding: 14px 0;
 }
 
 .dtb__menu-item {
-  padding: 10px 16px;
-  font-size: 0.85rem;
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 16px 28px;
+  font-size: 0.95rem;
   cursor: pointer;
   transition: background 0.15s;
+  color: #111827;
 }
 
 .dtb__menu-item:hover {
   background: #f3f4f6;
+}
+
+/* ===== Hidden file input ===== */
+.dtb__file-input {
+  display: none;
+}
+
+/* ===== Personal Information Panel ===== */
+.dtb__panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+.dtb__panel {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  background: #fff;
+  border-radius: 18px;
+  padding: 28px 24px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dtb__panel-title {
+  margin: 0 0 18px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #111827;
+}
+
+.dtb__panel-avatar-wrap {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.dtb__panel-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  background: #1677ff;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid #8fc2ff;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+}
+
+.dtb__panel-camera {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 3px solid #fff;
+  background: #222;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+}
+
+.dtb__panel-camera svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dtb__panel-current {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6b7280;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.dtb__panel-message {
+  width: 100%;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2563eb;
+  text-align: center;
+}
+
+.dtb__panel-error {
+  width: 100%;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #dc2626;
+  text-align: center;
+}
+
+.dtb__panel-label {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.dtb__panel-input {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  outline: none;
+  margin-bottom: 18px;
+  box-sizing: border-box;
+}
+
+.dtb__panel-input:focus {
+  border-color: #1677ff;
+}
+
+.dtb__panel-actions {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dtb__panel-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dtb__panel-btn--secondary {
+  background: #eef2f7;
+  color: #1f2937;
+}
+
+.dtb__panel-btn--primary {
+  background: #1677ff;
+  color: #fff;
 }
 
 /* ===== Hamburger (hidden on desktop) ===== */
@@ -128,7 +306,7 @@
   transform: rotate(-45deg);
 }
 
-/* ===== Mobile Nav (hidden by default, shown when open) ===== */
+/* ===== Mobile Nav ===== */
 .dtb__mobile-nav {
   display: none;
   flex-direction: column;
@@ -176,5 +354,17 @@
 @media (max-width: 480px) {
   .dtb__brand {
     display: none;
+  }
+
+  .dtb__panel {
+    padding: 22px 16px;
+  }
+
+  .dtb__panel-actions {
+    flex-direction: column;
+  }
+
+  .dtb__panel-btn {
+    width: 100%;
   }
 }
