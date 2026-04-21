@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
+
 import { useAuth } from '../context/AuthContext';
 import { useEta, useEtaInitialize, etaColor, etaDisplay, etaSecondsForOrder, etaIsFlashing } from '../context/EtaContext';
 import { API_BASE } from '../config';
@@ -51,9 +52,46 @@ function getInitial (name) {
   return String(name || '?').trim().charAt(0).toUpperCase() || '?';
 }
 
+const DeliveryCard = memo(function DeliveryCard({ id, courier, pickUp, status, eta, etaSeconds, onAssign }) {
+  const isFlashing = etaIsFlashing(etaSeconds, status);
+  return (
+    <div className="mgmt-delivery-card">
+      <div className="mgmt-del__id">{id}</div>
+      <div className="mgmt-del__courier">Your Courier: {courier}</div>
+      <button type="button" className="mgmt-assign-btn" onClick={() => onAssign(id)}>
+        Find a new courier
+      </button>
+      <div className="mgmt-route">
+        <div className="mgmt-route__pin">&#x1F4CD;</div>
+        <div>
+          <div className="mgmt-route__label">Address:</div>
+          <div className="mgmt-route__addr">{pickUp}</div>
+        </div>
+      </div>
+      <div className="mgmt-del__meta">
+        <div className="mgmt-meta-item">
+          <div className="mgmt-meta-icon">&#x1F4CB;</div>
+          <div className="mgmt-meta-val">{prettyOrderStatus(status)}</div>
+        </div>
+        {(eta || etaSeconds !== null) && (
+          <div className="mgmt-meta-item">
+            <div className="mgmt-meta-icon">&#x1F552;</div>
+            <div
+              className={`mgmt-meta-val${isFlashing ? ' eta-flashing' : ''}`}
+              style={etaSeconds !== null ? { color: etaColor(etaSeconds, status), fontWeight: 700 } : {}}
+            >
+              {etaSeconds !== null ? etaDisplay(etaSeconds) : eta}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 export default function Management () {
   const { user } = useAuth();
-  const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
+  const { timerPhases, tick, startEtaForOrder, startInTransitTimer } = useEta();
   const scrollerRef = useRef(null);
   const modalRef = useRef(null);
 
@@ -64,6 +102,8 @@ export default function Management () {
   const [deliveries, setDeliveries] = useState([]);
   const [deliveriesLoading, setDeliveriesLoading] = useState(true);
   const [rawOrders, setRawOrders] = useState([]);
+  const hasFetchedOnce = useRef(false);
+  const lastOrdersJsonRef = useRef('');
 
   const [assigningDeliveryId, setAssigningDeliveryId] = useState(null);
   const [availableDrivers, setAvailableDrivers] = useState([]);
@@ -78,6 +118,8 @@ export default function Management () {
     setAvailableDrivers([]);
     setAssignError('');
   }, []);
+
+  const handleAssign = useCallback((id) => setAssigningDeliveryId(id), []);
 
   useEtaInitialize(rawOrders);
 
@@ -176,7 +218,7 @@ export default function Management () {
     }
 
     try {
-      setDeliveriesLoading(true);
+      if (!hasFetchedOnce.current) setDeliveriesLoading(true);
 
       const res = await fetch(
         `${API_BASE}/api/orders.php?email=${encodeURIComponent(user.email)}`,
@@ -188,16 +230,20 @@ export default function Management () {
       const data = await res.json();
 
       if (data.success && Array.isArray(data.orders)) {
-        setRawOrders(data.orders);
-        setDeliveries(
-          data.orders.map((o) => ({
-            id: o.order_id,
-            courier: o.driver || 'Unassigned',
-            pickUp: o.address || '',
-            status: o.status || '',
-            eta: o.eta || '',
-          }))
-        );
+        const newJson = JSON.stringify(data.orders);
+        if (newJson !== lastOrdersJsonRef.current) {
+          lastOrdersJsonRef.current = newJson;
+          setRawOrders(data.orders);
+          setDeliveries(
+            data.orders.map((o) => ({
+              id: o.order_id,
+              courier: o.driver || 'Unassigned',
+              pickUp: o.address || '',
+              status: o.status || '',
+              eta: o.eta || '',
+            }))
+          );
+        }
       } else {
         setRawOrders([]);
         setDeliveries([]);
@@ -206,6 +252,7 @@ export default function Management () {
       console.error('Failed to load orders:', err);
       setDeliveries([]);
     } finally {
+      hasFetchedOnce.current = true;
       setDeliveriesLoading(false);
     }
   }, [user?.email]);
@@ -413,6 +460,16 @@ export default function Management () {
       ),
     [deliveries]
   );
+
+  const deliveryEtaSeconds = useMemo(() => {
+    const map = {};
+    pendingDeliveries.forEach((d) => {
+      const raw = rawOrders.find((o) => o.order_id === d.id);
+      map[d.id] = raw ? etaSecondsForOrder(raw, timerPhases) : null;
+    });
+    return map;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, timerPhases, pendingDeliveries, rawOrders]);
 
   const stats = useMemo(
     () => [
@@ -678,58 +735,16 @@ export default function Management () {
                 </div>
               ) : (
                 pendingDeliveries.map((d) => (
-                  <div className="mgmt-delivery-card" key={d.id}>
-                    <div className="mgmt-del__id">{d.id}</div>
-
-                    <div className="mgmt-del__courier">
-                      Your Courier: {d.courier}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="mgmt-assign-btn"
-                      onClick={() => setAssigningDeliveryId(d.id)}
-                    >
-                      Find a new courier
-                    </button>
-
-                    <div className="mgmt-route">
-                      <div className="mgmt-route__pin">&#x1F4CD;</div>
-                      <div>
-                        <div className="mgmt-route__label">Address:</div>
-                        <div className="mgmt-route__addr">{d.pickUp}</div>
-                      </div>
-                    </div>
-
-                    <div className="mgmt-del__meta">
-                      <div className="mgmt-meta-item">
-                        <div className="mgmt-meta-icon">&#x1F4CB;</div>
-                        <div className="mgmt-meta-val">
-                          {prettyOrderStatus(d.status)}
-                        </div>
-                      </div>
-
-                      {(() => {
-                        const secs = etaSecondsForOrder(d, timerPhases);
-                        const isFlashing = etaIsFlashing(secs, d.status);
-                        return (d.eta || secs !== null) ? (
-                          <div className="mgmt-meta-item">
-                            <div className="mgmt-meta-icon">&#x1F552;</div>
-                            <div
-                              className="mgmt-meta-val"
-                              style={secs !== null ? {
-                                color: etaColor(secs, d.status),
-                                fontWeight: 700,
-                                animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
-                              } : {}}
-                            >
-                              {secs !== null ? etaDisplay(secs) : d.eta}
-                            </div>
-                          </div>
-                        ) : null;
-                      })()}
-                    </div>
-                  </div>
+                  <DeliveryCard
+                    key={d.id}
+                    id={d.id}
+                    courier={d.courier}
+                    pickUp={d.pickUp}
+                    status={d.status}
+                    eta={d.eta}
+                    etaSeconds={deliveryEtaSeconds[d.id] ?? null}
+                    onAssign={handleAssign}
+                  />
                 ))
               )}
             </div>
