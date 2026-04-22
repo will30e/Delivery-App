@@ -12,7 +12,13 @@ if ($email === "" || $password === "") {
     exit;
 }
 
-$stmt = $conn->prepare("SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1");
+$stmt = $conn->prepare("
+    SELECT id, email, name, profile_picture_url, password_hash
+    FROM users
+    WHERE email = ?
+    LIMIT 1
+");
+
 if (!$stmt) {
     http_response_code(500);
     echo json_encode(["success" => false, "error" => "Something went wrong"]);
@@ -38,7 +44,9 @@ if (password_verify($password, $row["password_hash"])) {
         "success" => true,
         "user" => [
             "id" => $row["id"],
-            "email" => $row["email"]
+            "email" => $row["email"],
+            "name" => $row["name"] ?? "",
+            "profile_picture_url" => $row["profile_picture_url"] ?? ""
         ]
     ]);
 } else {
