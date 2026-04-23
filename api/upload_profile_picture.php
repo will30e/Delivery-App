@@ -122,7 +122,7 @@ if ($updateStmt->execute()) {
   echo json_encode([
     "success" => true,
     "message" => "Profile picture updated successfully",
-    "image_url" => $dbPath
+    "profile_picture_url" => $dbPath
   ]);
 } else {
   @unlink($targetPath);

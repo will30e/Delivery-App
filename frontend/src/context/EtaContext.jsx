@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 const EtaContext = createContext(null);
 
+
 export function etaColor(seconds, orderStatus) {
   // IN_TRANSIT phase: black normally, flashing at <5min
   if (orderStatus === 'IN_TRANSIT') {
