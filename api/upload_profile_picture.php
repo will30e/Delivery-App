@@ -31,20 +31,37 @@ if ($file['error'] !== UPLOAD_ERR_OK) {
   exit;
 }
 
-$allowedExtensions = ['jpg', 'jpeg', 'png'];
-$originalName = $file['name'];
-$extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+$allowedMimeTypes = ['image/png', 'image/jpeg'];
+$finfo = finfo_open(FILEINFO_MIME_TYPE);
+$mimeType = finfo_file($finfo, $file['tmp_name']);
+finfo_close($finfo);
 
-if (!in_array($extension, $allowedExtensions, true)) {
+if (!in_array($mimeType, $allowedMimeTypes, true)) {
   http_response_code(400);
   echo json_encode([
     "success" => false,
-    "error" => "The format of the uploaded image is incorrect, please try again"
+    "error" => "Please upload a PNG or JPG image"
   ]);
   exit;
 }
 
-$stmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+$imageBinary = file_get_contents($file['tmp_name']);
+if ($imageBinary === false) {
+  http_response_code(500);
+  echo json_encode([
+    "success" => false,
+    "error" => "Failed to read uploaded image"
+  ]);
+  exit;
+}
+
+$base64Image = 'data:' . $mimeType . ';base64,' . base64_encode($imageBinary);
+
+$stmt = $conn->prepare("
+  UPDATE users
+  SET profile_picture_url = ?
+  WHERE email = ?
+");
 
 if (!$stmt) {
   http_response_code(500);
@@ -52,59 +69,13 @@ if (!$stmt) {
   exit;
 }
 
-$stmt->bind_param("s", $email);
-$stmt->execute();
-$result = $stmt->get_result();
+$stmt->bind_param("ss", $base64Image, $email);
 
-if ($result->num_rows !== 1) {
-  http_response_code(404);
-  echo json_encode(["success" => false, "error" => "User not found"]);
-  $stmt->close();
-  $conn->close();
-  exit;
-}
-
-$user = $result->fetch_assoc();
-$userId = $user['id'];
-$stmt->close();
-
-$uploadDir = dirname(__DIR__) . '/uploads/profile_pictures/';
-
-if (!is_dir($uploadDir)) {
-  mkdir($uploadDir, 0777, true);
-}
-
-$newFileName = $userId . '_' . time() . '.' . $extension;
-$targetPath = $uploadDir . $newFileName;
-$dbPath = '/uploads/profile_pictures/' . $newFileName;
-
-if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
-  http_response_code(500);
-  echo json_encode(["success" => false, "error" => "Failed to save uploaded file"]);
-  $conn->close();
-  exit;
-}
-
-$updateStmt = $conn->prepare("
-    UPDATE users
-    SET profile_picture_url = ?
-    WHERE email = ?
-");
-
-if (!$updateStmt) {
-  http_response_code(500);
-  echo json_encode(["success" => false, "error" => "Database prepare failed"]);
-  $conn->close();
-  exit;
-}
-
-$updateStmt->bind_param("ss", $dbPath, $email);
-
-if ($updateStmt->execute()) {
+if ($stmt->execute()) {
   echo json_encode([
     "success" => true,
     "message" => "Profile picture updated successfully",
-    "profile_picture_url" => $dbPath
+    "profile_picture_url" => $base64Image
   ]);
 } else {
   http_response_code(500);
@@ -114,6 +85,6 @@ if ($updateStmt->execute()) {
   ]);
 }
 
-$updateStmt->close();
+$stmt->close();
 $conn->close();
 ?>
