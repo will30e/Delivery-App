@@ -5,7 +5,7 @@ import { API_BASE } from '../config';
 import './DashTopBar.css';
 
 export default function DashTopBar({ children }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const profileRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -13,10 +13,33 @@ export default function DashTopBar({ children }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showPersonalInfoPanel, setShowPersonalInfoPanel] = useState(false);
-  const [userIdInput, setUserIdInput] = useState(user?.email || '');
-  const [avatarPreview, setAvatarPreview] = useState(user?.avatar_url || '');
+
+  const [nameInput, setNameInput] = useState(user?.name || '');
+  const [displayName, setDisplayName] = useState(user?.name || user?.email || '');
+  const [avatarPreview, setAvatarPreview] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  const normalizeAvatarUrl = useCallback((url) => {
+    if (!url) return '';
+
+    if (
+      url.startsWith('http://') ||
+      url.startsWith('https://') ||
+      url.startsWith('blob:') ||
+      url.startsWith('data:')
+    ) {
+      return url;
+    }
+
+    if (url.startsWith('/')) {
+      return `${window.location.origin}${url}`;
+    }
+
+    return `${API_BASE}/${url.replace(/^\/+/, '')}`;
+  }, []);
 
   useEffect(() => {
     const handleClick = (e) => {
@@ -24,38 +47,68 @@ export default function DashTopBar({ children }) {
         setProfileOpen(false);
       }
     };
+
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
   }, []);
 
   useEffect(() => {
-    setUserIdInput(user?.email || '');
-  }, [user?.email]);
+    setNameInput(user?.name || '');
+    setDisplayName(user?.name || user?.email || '');
+  }, [user?.name, user?.email]);
 
   useEffect(() => {
-    setAvatarPreview(user?.avatar_url || '');
-  }, [user?.avatar_url]);
+    setAvatarPreview(normalizeAvatarUrl(user?.profile_picture_url || ''));
+  }, [user?.profile_picture_url, normalizeAvatarUrl]);
+
+  useEffect(() => {
+    if (!user?.email) return;
+
+    const shouldFetchProfile = !user?.name || !user?.profile_picture_url;
+    if (!shouldFetchProfile) return;
+
+    let cancelled = false;
+
+    const fetchProfile = async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/profile.php?email=${encodeURIComponent(user.email)}`,
+          { cache: 'no-store' }
+        );
+
+        const data = await res.json();
+
+        if (!res.ok || !data.success || !data.user || cancelled) {
+          return;
+        }
+
+        updateUser({
+          name: data.user.name || '',
+          profile_picture_url: data.user.profile_picture_url || '',
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, user?.name, user?.profile_picture_url, updateUser]);
 
   const handleLogout = useCallback(() => {
     logout();
     navigate('/', { replace: true });
   }, [logout, navigate]);
 
-  const profileLabel = user?.email?.charAt(0).toUpperCase() || 'U';
-
-  const normalizeAvatarUrl = (url) => {
-    if (!url) return '';
-    if (
-      url.startsWith('http://') ||
-      url.startsWith('https://') ||
-      url.startsWith('blob:') ||
-      url.startsWith('data:') ||
-      url.startsWith('/')
-    ) {
-      return url;
-    }
-    return `${API_BASE}/${url.replace(/^\/+/, '')}`;
-  };
+  const profileLabel = displayName?.charAt(0).toUpperCase() || 'U';
+  const topbarDisplayName =
+    displayName?.trim() ||
+    user?.name?.trim() ||
+    user?.email?.trim() ||
+    'Shallow Seek';
 
   const openFilePicker = () => {
     if (fileInputRef.current) {
@@ -63,15 +116,45 @@ export default function DashTopBar({ children }) {
     }
   };
 
-  const syncAvatarToLocalStorage = (nextAvatarUrl) => {
+  const handleSaveProfile = async () => {
+    const nextName = nameInput.trim();
+
+    if (!nextName) {
+      setProfileError('Name cannot be empty.');
+      return;
+    }
+
     try {
-      const raw = localStorage.getItem('user');
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      const updated = { ...parsed, avatar_url: nextAvatarUrl };
-      localStorage.setItem('user', JSON.stringify(updated));
-    } catch {
-      // ignore local storage sync issues
+      setSavingProfile(true);
+      setProfileError('');
+
+      const res = await fetch(`${API_BASE}/api/profile.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: user?.email || '',
+          name: nextName,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update profile.');
+      }
+
+      const savedName = data.user?.name || data.name || nextName;
+
+      setDisplayName(savedName);
+      setNameInput(savedName);
+      updateUser({ name: savedName });
+      setShowPersonalInfoPanel(false);
+    } catch (err) {
+      setProfileError(err.message || 'Failed to update profile.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -81,20 +164,21 @@ export default function DashTopBar({ children }) {
 
     setAvatarError('');
 
-    if (!file.type.startsWith('image/')) {
-      setAvatarError('Please choose an image file.');
+    const allowedTypes = ['image/png', 'image/jpeg'];
+    if (!allowedTypes.includes(file.type)) {
+      setAvatarError('Please choose a PNG or JPG image.');
       e.target.value = '';
       return;
     }
 
     const formData = new FormData();
-    formData.append('avatar', file);
+    formData.append('image', file);
     formData.append('email', user?.email || '');
 
     try {
       setAvatarUploading(true);
 
-      const res = await fetch(`${API_BASE}/api/update-profile-picture.php`, {
+      const res = await fetch(`${API_BASE}/api/upload_profile_picture.php`, {
         method: 'POST',
         body: formData,
       });
@@ -105,12 +189,17 @@ export default function DashTopBar({ children }) {
         throw new Error(data.error || 'Failed to update profile picture.');
       }
 
-      const nextAvatarUrl = normalizeAvatarUrl(
-        data.avatar_url || URL.createObjectURL(file)
-      );
+      const rawAvatarUrl =
+        data.profile_picture_url ||
+        data.user?.profile_picture_url ||
+        '';
 
-      setAvatarPreview(nextAvatarUrl);
-      syncAvatarToLocalStorage(nextAvatarUrl);
+      if (!rawAvatarUrl) {
+        throw new Error('Profile picture URL was not returned.');
+      }
+
+      setAvatarPreview(normalizeAvatarUrl(rawAvatarUrl));
+      updateUser({ profile_picture_url: rawAvatarUrl });
     } catch (err) {
       setAvatarError(err.message || 'Failed to update profile picture.');
     } finally {
@@ -144,13 +233,17 @@ export default function DashTopBar({ children }) {
             aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
             aria-expanded={mobileNavOpen}
           >
-            <span className={`dtb__hamburger-icon ${mobileNavOpen ? 'dtb__hamburger-icon--open' : ''}`} />
+            <span
+              className={`dtb__hamburger-icon ${
+                mobileNavOpen ? 'dtb__hamburger-icon--open' : ''
+              }`}
+            />
           </button>
 
           <div className="dtb__slot">{children}</div>
 
           <div className="dtb__profile" ref={profileRef}>
-            <span className="dtb__brand">Shallow Seek</span>
+            <span className="dtb__brand">{topbarDisplayName}</span>
 
             <button
               type="button"
@@ -210,21 +303,29 @@ export default function DashTopBar({ children }) {
           <nav className="dtb__mobile-nav" aria-label="Mobile navigation">
             <NavLink
               to="/dashboard"
-              className={({ isActive }) => `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`}
+              className={({ isActive }) =>
+                `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`
+              }
               onClick={() => setMobileNavOpen(false)}
             >
               Dashboard
             </NavLink>
+
             <NavLink
               to="/orders"
-              className={({ isActive }) => `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`}
+              className={({ isActive }) =>
+                `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`
+              }
               onClick={() => setMobileNavOpen(false)}
             >
               Orders
             </NavLink>
+
             <NavLink
               to="/management"
-              className={({ isActive }) => `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`}
+              className={({ isActive }) =>
+                `dtb__mobile-link ${isActive ? 'dtb__mobile-link--active' : ''}`
+              }
               onClick={() => setMobileNavOpen(false)}
             >
               Management
@@ -236,7 +337,7 @@ export default function DashTopBar({ children }) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept=".png,.jpg,.jpeg,image/png,image/jpeg"
         className="dtb__file-input"
         onChange={handleAvatarChange}
       />
@@ -250,7 +351,7 @@ export default function DashTopBar({ children }) {
             className="dtb__panel"
             role="dialog"
             aria-modal="true"
-            aria-label="Personal Information panel"
+            aria-label="Modify Personal Information panel"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="dtb__panel-title">Modify Personal Information</h2>
@@ -288,7 +389,7 @@ export default function DashTopBar({ children }) {
             </div>
 
             <div className="dtb__panel-current">
-              {user?.email || 'Current User'}
+              {displayName || 'Current User'}
             </div>
 
             {avatarUploading && (
@@ -299,18 +400,22 @@ export default function DashTopBar({ children }) {
               <div className="dtb__panel-error">{avatarError}</div>
             )}
 
-            <label className="dtb__panel-label" htmlFor="user-id-input">
-              Change your user id
+            <label className="dtb__panel-label" htmlFor="name-input">
+              Modify personal information
             </label>
 
             <input
-              id="user-id-input"
+              id="name-input"
               type="text"
               className="dtb__panel-input"
-              value={userIdInput}
-              onChange={(e) => setUserIdInput(e.target.value)}
-              placeholder="Enter new user id"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              placeholder="Enter your name"
             />
+
+            {profileError && (
+              <div className="dtb__panel-error">{profileError}</div>
+            )}
 
             <div className="dtb__panel-actions">
               <button
@@ -318,8 +423,11 @@ export default function DashTopBar({ children }) {
                 className="dtb__panel-btn dtb__panel-btn--secondary"
                 onClick={() => {
                   setShowPersonalInfoPanel(false);
-                  setUserIdInput(user?.email || '');
+                  setNameInput(user?.name || '');
+                  setDisplayName(user?.name || user?.email || '');
+                  setAvatarPreview(normalizeAvatarUrl(user?.profile_picture_url || ''));
                   setAvatarError('');
+                  setProfileError('');
                 }}
               >
                 Cancel
@@ -328,11 +436,10 @@ export default function DashTopBar({ children }) {
               <button
                 type="button"
                 className="dtb__panel-btn dtb__panel-btn--primary"
-                onClick={() => {
-                  setShowPersonalInfoPanel(false);
-                }}
+                onClick={handleSaveProfile}
+                disabled={savingProfile}
               >
-                Save
+                {savingProfile ? 'Saving...' : 'Save'}
               </button>
             </div>
           </div>
