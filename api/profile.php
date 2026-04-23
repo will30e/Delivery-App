@@ -14,12 +14,7 @@ if ($method === 'GET') {
     exit;
   }
 
-  $stmt = $conn->prepare("
-        SELECT id, email, name, profile_picture_url
-        FROM users
-        WHERE email = ?
-        LIMIT 1
-    ");
+  $stmt = $conn->prepare("\n    SELECT id, email, name, profile_picture_url\n    FROM users\n    WHERE email = ?\n    LIMIT 1\n  ");
 
   if (!$stmt) {
     http_response_code(500);
@@ -27,7 +22,7 @@ if ($method === 'GET') {
     exit;
   }
 
-  $stmt->bind_param("s", $email);
+  $stmt->bind_param('s', $email);
   $stmt->execute();
   $result = $stmt->get_result();
 
@@ -44,10 +39,10 @@ if ($method === 'GET') {
   echo json_encode([
     "success" => true,
     "user" => [
-      "id" => $row["id"],
-      "email" => $row["email"],
-      "name" => $row["name"] ?? "",
-      "profile_picture_url" => $row["profile_picture_url"] ?? ""
+      "id" => $row['id'],
+      "email" => $row['email'],
+      "name" => $row['name'] ?? '',
+      "profile_picture_url" => $row['profile_picture_url'] ?? ''
     ]
   ]);
 
@@ -57,10 +52,10 @@ if ($method === 'GET') {
 }
 
 if ($method === 'POST') {
-  $data = json_decode(file_get_contents("php://input"), true);
+  $data = json_decode(file_get_contents('php://input'), true);
 
-  $email = trim($data["email"] ?? "");
-  $name = trim($data["name"] ?? "");
+  $email = trim($data['email'] ?? '');
+  $name = trim($data['name'] ?? '');
 
   if ($email === '' || $name === '') {
     http_response_code(400);
@@ -68,11 +63,7 @@ if ($method === 'POST') {
     exit;
   }
 
-  $stmt = $conn->prepare("
-        UPDATE users
-        SET name = ?
-        WHERE email = ?
-    ");
+  $stmt = $conn->prepare("\n    UPDATE users\n    SET name = ?\n    WHERE email = ?\n  ");
 
   if (!$stmt) {
     http_response_code(500);
@@ -80,22 +71,44 @@ if ($method === 'POST') {
     exit;
   }
 
-  $stmt->bind_param("ss", $name, $email);
+  $stmt->bind_param('ss', $name, $email);
 
-  if ($stmt->execute()) {
-    echo json_encode([
-      "success" => true,
-      "message" => "Profile updated successfully"
-    ]);
-  } else {
+  if (!$stmt->execute()) {
     http_response_code(500);
-    echo json_encode([
-      "success" => false,
-      "error" => "Failed to update profile"
-    ]);
+    echo json_encode(["success" => false, "error" => "Failed to update profile"]);
+    $stmt->close();
+    $conn->close();
+    exit;
   }
 
   $stmt->close();
+
+  $fetchStmt = $conn->prepare("\n    SELECT id, email, name, profile_picture_url\n    FROM users\n    WHERE email = ?\n    LIMIT 1\n  ");
+
+  if (!$fetchStmt) {
+    http_response_code(500);
+    echo json_encode(["success" => false, "error" => "Database prepare failed"]);
+    $conn->close();
+    exit;
+  }
+
+  $fetchStmt->bind_param('s', $email);
+  $fetchStmt->execute();
+  $result = $fetchStmt->get_result();
+  $row = $result->fetch_assoc();
+
+  echo json_encode([
+    "success" => true,
+    "message" => "Profile updated successfully",
+    "user" => [
+      "id" => $row['id'] ?? null,
+      "email" => $row['email'] ?? $email,
+      "name" => $row['name'] ?? $name,
+      "profile_picture_url" => $row['profile_picture_url'] ?? ''
+    ]
+  ]);
+
+  $fetchStmt->close();
   $conn->close();
   exit;
 }
