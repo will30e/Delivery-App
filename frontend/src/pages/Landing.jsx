@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { MapContainer, TileLayer } from 'react-leaflet';
 import './Landing.css';
 
 export default function Landing() {
@@ -34,7 +35,20 @@ export default function Landing() {
                 <span className="landing__preview-order">Order #07001</span>
                 <span className="landing__preview-status">In Transit</span>
               </div>
-              <div className="landing__preview-map" />
+              <div className="landing__preview-map">
+                <MapContainer
+                  center={[42.8864, -78.8784]}
+                  zoom={13}
+                  dragging={false}
+                  zoomControl={false}
+                  scrollWheelZoom={false}
+                  doubleClickZoom={false}
+                  touchZoom={false}
+                  keyboard={false}
+                >
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                </MapContainer>
+              </div>
               <div className="landing__preview-details">
                 <div className="landing__preview-row">
                   <div className="landing__preview-field">

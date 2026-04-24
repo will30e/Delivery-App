@@ -4,7 +4,7 @@ import './Sidebar.css';
 export default function Sidebar() {
   return (
     <aside className="sidebar">
-      <div className="sidebar__logo">Delivery app</div>
+      <div className="sidebar__logo">Shallow Seek</div>
       <nav className="sidebar__nav" aria-label="Sidebar navigation">
         <NavLink
           to="/dashboard"
