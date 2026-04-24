@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   reset_token_hash VARCHAR(64) DEFAULT NULL,
-  reset_token_expires DATETIME DEFAULT NULL
+  reset_token_expires DATETIME DEFAULT NULL,
+  profile_picture_url VARCHAR(255) DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS drivers (
