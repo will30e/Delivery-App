@@ -76,12 +76,12 @@ export default function Orders () {
     }
   }, []);
 
-  const fetchOrders = useCallback(async (status, driver) => {
+  const fetchOrders = useCallback(async (status, driver, { background = false } = {}) => {
     if (!user?.email) {
-      setLoading(false);
+      if (!background) setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!background) setLoading(true);
     try {
       const params = new URLSearchParams({ email: user.email });
       if (status) params.set('status', status);
@@ -91,22 +91,22 @@ export default function Orders () {
       const data = await res.json();
       if (data.success && Array.isArray(data.orders)) {
         setOrders(data.orders);
-      } else {
+      } else if (!background) {
         setOrders([]);
       }
     } catch {
-      setOrders([]);
+      if (!background) setOrders([]);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [user]);
 
   useEffect(() => {
     fetchOrders(statusFilter, driverFilter);
 
-    // Poll for order updates every 2 seconds
+    // Poll for order updates every 2 seconds (no loading flicker, keep stale on failure)
     const pollInterval = setInterval(() => {
-      fetchOrders(statusFilter, driverFilter);
+      fetchOrders(statusFilter, driverFilter, { background: true });
     }, 2000);
 
     return () => clearInterval(pollInterval);
