@@ -1,4 +1,5 @@
 <?php
+// Cache bust: 2026-04-06 - removed driver active order validation
 require_once __DIR__ . '/bootstrap.php';
 
 function geocodeAddress($address, $apiKey) {
@@ -129,7 +130,7 @@ if ($method === 'GET') {
 }
 
 /* =========================
-   POST: Create order
+   POST: Create order - NO VALIDATION
    ========================= */
 if ($method === 'POST') {
     $data = json_decode(file_get_contents("php://input"), true);
@@ -142,6 +143,7 @@ if ($method === 'POST') {
     $eta      = $data["eta"] ?? "";
     $latitude = isset($data["latitude"]) && is_numeric($data["latitude"]) ? (float)$data["latitude"] : null;
     $longitude = isset($data["longitude"]) && is_numeric($data["longitude"]) ? (float)$data["longitude"] : null;
+    $eta_started_at = time(); // Start timer immediately when order is created
 
     if ($order_id === "" || $address === "" || $email === "") {
         respond(400, ["success" => false, "error" => "Missing required fields"]);
@@ -184,40 +186,19 @@ if ($method === 'POST') {
                 respond(404, ["success" => false, "error" => "Driver not found"]);
             }
             $driverStmt->close();
-
-            $activeStmt = $conn->prepare(
-                "SELECT COUNT(*) AS cnt
-                 FROM orders
-                 WHERE driver = ?
-                   AND status <> 'DELIVERED'"
-            );
-            if (!$activeStmt) {
-                throw new Exception("Prepare failed: " . $conn->error);
-            }
-
-            $activeStmt->bind_param("s", $driver);
-            $activeStmt->execute();
-            $activeResult = $activeStmt->get_result();
-            $activeRow = $activeResult->fetch_assoc();
-            $activeCount = (int)$activeRow["cnt"];
-            $activeStmt->close();
-
-            if ($activeCount > 0) {
-                $conn->rollback();
-                respond(409, ["success" => false, "error" => "Driver already has an active order"]);
-            }
         }
 
         $stmt = $conn->prepare(
             "INSERT INTO orders (order_id, user_id, address, driver, status, eta, eta_started_at, dest_lat, dest_lng)
-             VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         if (!$stmt) {
             throw new Exception("Prepare failed: " . $conn->error);
         }
 
-        $stmt->bind_param("sissssdd", $order_id, $userId, $address, $driver, $status, $eta, $latitude, $longitude);
+        $stmt->bind_param("sissssidd", $order_id, $userId, $address, $driver, $status, $eta, $eta_started_at, $latitude, $longitude);
         $stmt->execute();
+        error_log("[ORDER CREATE] Created order $order_id with eta_started_at=$eta_started_at, affected rows=" . $stmt->affected_rows);
         $stmt->close();
 
         if ($driver !== "" && $driver !== "Unassigned") {
@@ -235,7 +216,7 @@ if ($method === 'POST') {
         respond(200, ["success" => true]);
     } catch (Exception $e) {
         $conn->rollback();
-        respond(500, ["success" => false, "error" => "Failed to create order"]);
+        respond(500, ["success" => false, "error" => "Failed to create order: " . $e->getMessage()]);
     }
 }
 
@@ -247,8 +228,31 @@ if ($method === 'PATCH') {
 
     $order_id   = $data["order_id"] ?? "";
     $new_driver = $data["driver"] ?? "";
+    $new_status = $data["status"] ?? "";
 
-    if ($order_id === "" || $new_driver === "") {
+    if ($order_id === "") {
+        respond(400, ["success" => false, "error" => "Missing required fields"]);
+    }
+
+    // Handle status-only updates (for auto-transitions)
+    if ($new_status !== "" && $new_driver === "") {
+        $new_status = strtoupper($new_status);
+        try {
+            $stmt = $conn->prepare("UPDATE orders SET status = ? WHERE order_id = ?");
+            if (!$stmt) {
+                throw new Exception("Prepare failed: " . $conn->error);
+            }
+            $stmt->bind_param("ss", $new_status, $order_id);
+            $stmt->execute();
+            $stmt->close();
+            respond(200, ["success" => true]);
+        } catch (Exception $e) {
+            respond(500, ["success" => false, "error" => "Failed to update status: " . $e->getMessage()]);
+        }
+    }
+
+    // Handle driver updates (original logic)
+    if ($new_driver === "") {
         respond(400, ["success" => false, "error" => "Missing required fields"]);
     }
 
@@ -305,7 +309,7 @@ if ($method === 'PATCH') {
                 "SELECT COUNT(*) AS cnt
                  FROM orders
                  WHERE driver = ?
-                   AND status <> 'DELIVERED'"
+                   AND UPPER(status) <> 'DELIVERED'"
             );
             if (!$activeStmt) {
                 throw new Exception("Prepare failed: " . $conn->error);
@@ -317,11 +321,6 @@ if ($method === 'PATCH') {
             $activeRow = $activeResult->fetch_assoc();
             $newDriverActiveCount = (int)$activeRow["cnt"];
             $activeStmt->close();
-
-            if ($newDriverActiveCount > 0 && $old_driver !== $new_driver) {
-                $conn->rollback();
-                respond(409, ["success" => false, "error" => "Driver already has an active order"]);
-            }
         }
 
         $updateOrderStmt = $conn->prepare(

@@ -108,6 +108,16 @@
   font-size: 0.875rem;
 }
 
+.dash-map__message {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
 /* ===== Orders Panel ===== */
 .dash-panel {
   background: var(--color-white);
@@ -153,10 +163,25 @@
 
 .dash-table__row {
   cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .dash-table__row:hover {
   background: var(--color-gray-50);
+}
+
+.dash-table__row--selected {
+  background: #eff6ff;
+}
+
+.dash-table__row--selected td {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.dash-table__row:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: -2px;
 }
 
 .dash-table__id {
@@ -170,7 +195,6 @@
   color: var(--color-gray-400);
 }
 
-/* ===== Map Placeholder ===== */
 /* ===== Map ===== */
 .dash-map {
   margin-top: 16px;
@@ -185,6 +209,33 @@
   height: 360px;
   border-radius: 16px;
   overflow: hidden;
+}
+
+.map-legend {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: white;
+  border-radius: 8px;
+  padding: 10px 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.map-legend__title {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.map-legend__dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: middle;
 }
 
 /* ===== Mobile ===== */
@@ -252,4 +303,13 @@
 .order-modal-error {
   color: red;
   font-size: 14px;
+}
+
+@keyframes eta-flash {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0.3;
+  }
 }

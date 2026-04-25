@@ -30,7 +30,6 @@ if ($method === 'GET') {
                 o.status AS order_status, o.user_id AS order_owner_id
          FROM drivers d
          LEFT JOIN orders o ON o.driver = d.name AND o.status NOT IN ('DELIVERED', 'Delivered', 'Cancelled')
-         WHERE d.status != 'offline'
          ORDER BY d.name ASC"
     );
 

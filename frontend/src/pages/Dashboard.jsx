@@ -1,18 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useEta, etaColor, etaDisplay, etaSecondsForOrder } from '../context/EtaContext';
+import { useEta, useEtaInitialize, etaColor, etaDisplay, etaSecondsForOrder, etaIsFlashing } from '../context/EtaContext';
 import { API_BASE, formatOrderStatus } from '../config';
 import Sidebar from '../components/Sidebar';
 import DashTopBar from '../components/DashTopBar';
 import DeliveryMap from '../components/DeliveryMap';
 import './Dashboard.css';
 
-
 export default function Dashboard () {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { timers } = useEta();
+  const { timerPhases, startEtaForOrder, startInTransitTimer } = useEta();
+  const etaInitialize = useEtaInitialize;
 
   const [counts, setCounts] = useState({
     new: 0,
@@ -24,58 +24,98 @@ export default function Dashboard () {
   const [error, setError] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [drivers, setDrivers] = useState([]);
-  const [selectedDriver, setSelectedDriver] = useState("");
-  const [address, setAddress] = useState("");
+  const [selectedDriver, setSelectedDriver] = useState('');
+  const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [modalError, setModalError] = useState("");
+  const [modalError, setModalError] = useState('');
   const [mapDrivers, setMapDrivers] = useState([]);
+  const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [selectionMessage, setSelectionMessage] = useState('');
+
+  // Added only
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showPersonalInfoPanel, setShowPersonalInfoPanel] = useState(false);
+  const [userIdInput, setUserIdInput] = useState(user?.name || user?.email || '');
+
+  const selectedOrder = selectedOrderId
+    ? orders.find((order) => order.order_id === selectedOrderId) || null
+    : null;
+
+  const profileLabel =
+    user?.name?.trim()?.charAt(0)?.toUpperCase() ||
+    user?.email?.trim()?.charAt(0)?.toUpperCase() ||
+    'U';
+
+  const currentProfileText = user?.name || user?.email || 'Current User';
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const email = user?.email;
+    setUserIdInput(user?.name || user?.email || '');
+  }, [user]);
 
-        if (!email) {
-          console.error('No authenticated user email found');
-          setError(true);
-          return;
+  const loadOrders = useCallback(async () => {
+    try {
+      const email = user?.email;
+
+      if (!email) {
+        console.error('No authenticated user email found');
+        setError(true);
+        return;
+      }
+
+      const res = await fetch(
+        `${API_BASE}/api/orders.php?email=${encodeURIComponent(email)}`,
+        { cache: 'no-store' }
+      );
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      console.log('API counts:', data.counts);
+      console.log('API orders:', data.orders);
+
+      if (data.success) {
+        const nextOrders = data.orders || [];
+
+        setCounts({
+          new: data.counts?.NEW || 0,
+          in_queue: data.counts?.IN_QUEUE || 0,
+          in_transit: data.counts?.IN_TRANSIT || 0,
+          delivered: data.counts?.DELIVERED || 0,
+        });
+
+        setOrders(nextOrders);
+        setError(false);
+
+        if (selectedOrderId) {
+          const refreshedSelected = nextOrders.find((order) => order.order_id === selectedOrderId);
+          if (refreshedSelected) {
+            if (refreshedSelected.latitude == null || refreshedSelected.longitude == null) {
+              setSelectionMessage('Location unavailable for this order.');
+            } else {
+              setSelectionMessage('');
+            }
+          } else {
+            setSelectedOrderId('');
+            setSelectionMessage('');
+          }
         }
-
-        const res = await fetch(
-          `${API_BASE}/api/orders.php?email=${encodeURIComponent(email)}`,
-          { cache: 'no-store' }
-        );
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const data = await res.json();
-        console.log('API counts:', data.counts);
-        console.log('API orders:', data.orders);
-
-        if (data.success) {
-          setCounts({
-            new: data.counts?.NEW || 0,
-            in_queue: data.counts?.IN_QUEUE || 0,
-            in_transit: data.counts?.IN_TRANSIT || 0,
-            delivered: data.counts?.DELIVERED || 0,
-          });
-
-          setOrders(data.orders || []);
-          setError(false);
-        } else {
-          setError(true);
-        }
-      } catch (err) {
-        console.error(err);
+      } else {
         setError(true);
       }
-    };
-
-    load();
-  }, [user?.email]);
+    } catch (err) {
+      console.error(err);
+      setError(true);
+    }
+  }, [selectedOrderId, user?.email]);
 
   useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  // Documenting Polling per task card #102. 5000ms = 5 seconds, nostore caching async callback
+  useEffect(() => {
     if (!user?.email) return;
+
     const fetchMapDrivers = async () => {
       try {
         const res = await fetch(
@@ -88,6 +128,7 @@ export default function Dashboard () {
         console.error(err);
       }
     };
+
     fetchMapDrivers();
     const id = setInterval(fetchMapDrivers, 5000);
     return () => clearInterval(id);
@@ -105,54 +146,64 @@ export default function Dashboard () {
       console.error(err);
     }
   };
+
   const generateOrderId = () => {
     const ts = Math.floor(Date.now() / 1000);
     const suffix = String.fromCharCode(65 + Math.floor(Math.random() * 26));
     return `ORD${ts}${suffix}`;
   };
+
+  const handleSelectOrder = (order) => {
+    setSelectedOrderId(order.order_id);
+
+    if (order.latitude == null || order.longitude == null) {
+      setSelectionMessage('Location unavailable for this order.');
+      return;
+    }
+
+    setSelectionMessage('');
+  };
+
   const handleCreateOrder = async () => {
     if (!selectedDriver) {
-      setModalError("Please select a driver.");
+      setModalError('Please select a driver.');
       return;
     }
 
     if (!address.trim()) {
-      setModalError("Please enter an address.");
+      setModalError('Please enter an address.');
       return;
     }
 
     try {
       setSubmitting(true);
-      setModalError("");
+      setModalError('');
 
       const res = await fetch(`${API_BASE}/api/orders.php`, {
-        method: "POST",
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           order_id: generateOrderId(),
           email: user.email,
           address: address.trim(),
           driver: selectedDriver,
-          status: "NEW",
-          eta: "25 min",
+          status: 'NEW',
+          eta: '25 min',
         }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to create order");
+        throw new Error(data.error || 'Failed to create order');
       }
 
       setShowModal(false);
-      setAddress("");
-      setSelectedDriver("");
-
-      // 🔥 刷新数据（直接复用你的 useEffect）
-      window.location.reload();
-
+      setAddress('');
+      setSelectedDriver('');
+      await loadOrders();
     } catch (err) {
       setModalError(err.message);
     } finally {
@@ -174,11 +225,11 @@ export default function Dashboard () {
       <main className="dash-main">
         <DashTopBar>
           <div className="dash-topbar__search-wrap">
-            <input
-              type="text"
-              className="dash-topbar__search"
-              placeholder="Where are you delivering?...."
-            />
+           <input
+            type="text"
+            className="dash-topbar__search"
+            placeholder="Where are you delivering?...."
+           />
           </div>
         </DashTopBar>
 
@@ -196,7 +247,7 @@ export default function Dashboard () {
             type="button"
             className="dash-cta-btn"
             onClick={async () => {
-              setModalError("");
+              setModalError('');
               await loadDrivers();
               setShowModal(true);
             }}
@@ -234,13 +285,15 @@ export default function Dashboard () {
                 orders.map((o) => (
                   <tr
                     key={o.order_id}
-                    className="dash-table__row"
+                    className={`dash-table__row ${selectedOrderId === o.order_id ? 'dash-table__row--selected' : ''}`}
                     tabIndex={0}
-                    role="link"
-                    onClick={() => navigate(`/orders?id=${encodeURIComponent(o.order_id)}`)}
+                    role="button"
+                    aria-pressed={selectedOrderId === o.order_id}
+                    onClick={() => handleSelectOrder(o)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
-                        navigate(`/orders?id=${encodeURIComponent(o.order_id)}`);
+                        e.preventDefault();
+                        handleSelectOrder(o);
                       }
                     }}
                   >
@@ -249,9 +302,16 @@ export default function Dashboard () {
                     <td>{o.driver}</td>
                     <td>{formatOrderStatus(o.status)}</td>
                     {(() => {
-                      const secs = etaSecondsForOrder(o, timers);
+                      const secs = etaSecondsForOrder(o, timerPhases);
+                      const isFlashing = etaIsFlashing(secs, o.status);
                       return (
-                        <td style={secs !== null ? { color: etaColor(secs), fontWeight: 700 } : {}}>
+                        <td
+                          style={secs !== null ? {
+                            color: etaColor(secs, o.status),
+                            fontWeight: 700,
+                            animation: isFlashing ? 'eta-flash 0.5s infinite' : 'none'
+                          } : {}}
+                        >
                           {secs !== null ? etaDisplay(secs) : o.eta}
                         </td>
                       );
@@ -264,8 +324,71 @@ export default function Dashboard () {
         </section>
 
         <section className="dash-map" aria-label="Delivery map">
-          <DeliveryMap orders={orders} drivers={mapDrivers} />
+          <DeliveryMap
+            orders={orders}
+            drivers={mapDrivers}
+            selectedOrder={selectedOrder}
+            selectionMessage={selectionMessage}
+          />
         </section>
+
+        {showPersonalInfoPanel && (
+          <div className="profile-panel-overlay">
+            <div
+              className="profile-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Personal Information panel"
+            >
+              <h2 className="profile-panel__title">Personal Information</h2>
+
+              <div className="profile-panel__avatar">
+                {profileLabel}
+              </div>
+
+              <div className="profile-panel__current-text">
+                {currentProfileText}
+              </div>
+
+              <label className="profile-panel__label" htmlFor="user-id-input">
+                Change your user id
+              </label>
+
+              <input
+                id="user-id-input"
+                type="text"
+                className="profile-panel__input"
+                value={userIdInput}
+                onChange={(e) => setUserIdInput(e.target.value)}
+                placeholder="Enter new user id"
+              />
+
+              <div className="profile-panel__actions">
+                <button
+                  type="button"
+                  className="profile-panel__btn profile-panel__btn--secondary"
+                  onClick={() => {
+                    setShowPersonalInfoPanel(false);
+                    setUserIdInput(user?.name || user?.email || '');
+                  }}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-panel__btn profile-panel__btn--primary"
+                  onClick={() => {
+                    setShowPersonalInfoPanel(false);
+                  }}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {showModal && (
           <div className="order-modal-overlay">
             <div className="order-modal">
@@ -299,7 +422,7 @@ export default function Dashboard () {
               <div className="order-modal-actions">
                 <button onClick={() => setShowModal(false)}>Cancel</button>
                 <button onClick={handleCreateOrder} disabled={submitting}>
-                  {submitting ? "Creating..." : "Create"}
+                  {submitting ? 'Creating...' : 'Create'}
                 </button>
               </div>
             </div>
