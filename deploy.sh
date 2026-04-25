@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-NODE_DIR="$HOME/node-v24.14.0-linux-x64"
+NODE_DIR="/data/web/CSE442/2026-Spring/cse-442e/shallow/node-v24.14.0-linux-x64"
 NODE="$NODE_DIR/bin/node"
 NPM="$NODE $NODE_DIR/lib/node_modules/npm/bin/npm-cli.js"
 

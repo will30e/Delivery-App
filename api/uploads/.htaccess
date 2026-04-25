@@ -1,0 +1,8 @@
+# Defense-in-depth: blocks direct PHP execution in the uploads dir.
+# No-op on aptitude (AllowOverride None) — primary defense is the
+# endpoint's MIME-derived filename (never ".php"). Kept for hosts
+# where AllowOverride permits FilesMatch.
+
+<FilesMatch "\.(php|phtml|phar)$">
+    Require all denied
+</FilesMatch>

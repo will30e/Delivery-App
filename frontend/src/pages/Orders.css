@@ -11,6 +11,7 @@
   flex-direction: column;
   min-width: 0;
   overflow-x: hidden;
+  padding: 0 28px;
 }
 
 /* ===== Search ===== */
@@ -18,7 +19,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0 2rem;
   margin-bottom: 1.5rem;
 }
 
@@ -55,7 +55,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0 2rem;
   margin-bottom: 1.5rem;
 }
 
@@ -77,7 +76,7 @@
 
 /* ===== Content ===== */
 .orders-content {
-  padding: 0 2rem 2rem;
+  padding-bottom: 2rem;
 }
 
 .orders-content__title {
@@ -136,8 +135,11 @@
     flex-direction: column;
   }
 
-  .orders-search {
+  .orders-main {
     padding: 0 1rem;
+  }
+
+  .orders-search {
     margin-bottom: 1rem;
   }
 
@@ -146,12 +148,11 @@
   }
 
   .orders-filters {
-    padding: 0 1rem;
     flex-wrap: wrap;
   }
 
   .orders-content {
-    padding: 0 1rem 1.5rem;
+    padding-bottom: 1.5rem;
   }
 
   .orders-content__title {
