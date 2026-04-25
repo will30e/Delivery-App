@@ -19,7 +19,7 @@ if ($email === '') {
 
 if (!isset($_FILES['image'])) {
   http_response_code(400);
-  echo json_encode(["success" => false, "error" => "No image uploaded"]);
+  echo json_encode(["success" => false, "error" => "No file uploaded"]);
   exit;
 }
 
@@ -31,37 +31,35 @@ if ($file['error'] !== UPLOAD_ERR_OK) {
   exit;
 }
 
-$allowedMimeTypes = ['image/png', 'image/jpeg'];
-$finfo = finfo_open(FILEINFO_MIME_TYPE);
-$mimeType = finfo_file($finfo, $file['tmp_name']);
-finfo_close($finfo);
+if ($file['size'] > 5 * 1024 * 1024) {
+  http_response_code(400);
+  echo json_encode(["success" => false, "error" => "The uploaded image is too large"]);
+  exit;
+}
 
-if (!in_array($mimeType, $allowedMimeTypes, true)) {
+$finfo = finfo_open(FILEINFO_MIME_TYPE);
+$mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
+if ($finfo) {
+  finfo_close($finfo);
+}
+
+$allowed = [
+  'image/jpeg' => 'jpg',
+  'image/png' => 'png'
+];
+
+if (!isset($allowed[$mime])) {
   http_response_code(400);
   echo json_encode([
     "success" => false,
-    "error" => "Please upload a PNG or JPG image"
+    "error" => "The format of the uploaded image is incorrect, please try again"
   ]);
   exit;
 }
 
-$imageBinary = file_get_contents($file['tmp_name']);
-if ($imageBinary === false) {
-  http_response_code(500);
-  echo json_encode([
-    "success" => false,
-    "error" => "Failed to read uploaded image"
-  ]);
-  exit;
-}
+$extension = $allowed[$mime];
 
-$base64Image = 'data:' . $mimeType . ';base64,' . base64_encode($imageBinary);
-
-$stmt = $conn->prepare("
-  UPDATE users
-  SET profile_picture_url = ?
-  WHERE email = ?
-");
+$stmt = $conn->prepare("SELECT id, profile_picture_url FROM users WHERE email = ? LIMIT 1");
 
 if (!$stmt) {
   http_response_code(500);
@@ -69,15 +67,93 @@ if (!$stmt) {
   exit;
 }
 
-$stmt->bind_param("ss", $base64Image, $email);
+$stmt->bind_param("s", $email);
+$stmt->execute();
+$result = $stmt->get_result();
 
-if ($stmt->execute()) {
+if ($result->num_rows !== 1) {
+  http_response_code(404);
+  echo json_encode(["success" => false, "error" => "User not found"]);
+  $stmt->close();
+  $conn->close();
+  exit;
+}
+
+$user = $result->fetch_assoc();
+$userId = $user['id'];
+$oldPath = $user['profile_picture_url'] ?? '';
+$stmt->close();
+
+/*
+  Save files outside /api:
+  /data/web/.../s26-shallow-seek/uploads/profile/
+*/
+$uploadDir = __DIR__ . '/../uploads/profile/';
+
+if (!is_dir($uploadDir)) {
+  if (!mkdir($uploadDir, 0775, true)) {
+    http_response_code(500);
+    echo json_encode(["success" => false, "error" => "Failed to create upload directory"]);
+    $conn->close();
+    exit;
+  }
+}
+
+if (!is_writable($uploadDir)) {
+  http_response_code(500);
+  echo json_encode(["success" => false, "error" => "Upload directory is not writable"]);
+  $conn->close();
+  exit;
+}
+
+$newFileName = $userId . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
+$targetPath = $uploadDir . $newFileName;
+
+/*
+  Public path saved to database.
+  Frontend should use this as image src.
+*/
+$dbPath = '/uploads/profile/' . $newFileName;
+
+if (!move_uploaded_file($file['tmp_name'], $targetPath)) {
+  http_response_code(500);
+  echo json_encode(["success" => false, "error" => "Failed to save uploaded file"]);
+  $conn->close();
+  exit;
+}
+
+$updateStmt = $conn->prepare("
+    UPDATE users
+    SET profile_picture_url = ?
+    WHERE email = ?
+");
+
+if (!$updateStmt) {
+  @unlink($targetPath);
+  http_response_code(500);
+  echo json_encode(["success" => false, "error" => "Database prepare failed"]);
+  $conn->close();
+  exit;
+}
+
+$updateStmt->bind_param("ss", $dbPath, $email);
+
+if ($updateStmt->execute()) {
+  if (!empty($oldPath) && strpos($oldPath, '/uploads/profile/') === 0) {
+    $oldAbs = __DIR__ . '/..' . $oldPath;
+    if (is_file($oldAbs)) {
+      @unlink($oldAbs);
+    }
+  }
+
   echo json_encode([
     "success" => true,
     "message" => "Profile picture updated successfully",
-    "profile_picture_url" => $base64Image
+    "profile_picture_url" => $dbPath,
+    "image_url" => $dbPath
   ]);
 } else {
+  @unlink($targetPath);
   http_response_code(500);
   echo json_encode([
     "success" => false,
@@ -85,6 +161,6 @@ if ($stmt->execute()) {
   ]);
 }
 
-$stmt->close();
+$updateStmt->close();
 $conn->close();
 ?>
