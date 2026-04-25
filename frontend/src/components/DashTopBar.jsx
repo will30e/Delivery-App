@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_BASE } from '../config';
 import './DashTopBar.css';
 
-export default function DashTopBar({ children }) {
+export default function DashTopBar ({ children }) {
   const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const profileRef = useRef(null);
@@ -23,8 +23,12 @@ export default function DashTopBar({ children }) {
 
   const normalizeAvatarUrl = useCallback((url) => {
     if (!url) return '';
+    if (url.startsWith('data:image')) return url;
     if (url.startsWith('http')) return url;
-    return `${API_BASE}/${url.replace(/^\//, '')}`;
+    if (url.startsWith('/uploads')) {
+      return `${API_BASE}${url}`;
+    }
+    return '';
   }, []);
 
   useEffect(() => {
